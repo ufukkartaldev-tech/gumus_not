@@ -1,0 +1,27 @@
+# GÜMÜŞNOT - AÇIK KAYNAK VE ÜÇÜNCÜ TARAF YAZILIM BİLDİRİMLERİ
+
+GümüşNot, açık kaynak topluluğunun geliştirdiği değerli kütüphaneler ve çerçeveler kullanılarak inşa edilmiştir. Aşağıda, uygulamada doğrudan veya dolaylı olarak kullanılan temel bileşenlerin lisans ve telif hakları beyanları yer almaktadır:
+
+1. FLUTTER & DART ENGINE
+Telif Hakkı (c) Google LLC ve Flutter yazarları.
+Lisans: BSD 3-Clause License
+Web: https://flutter.dev
+
+2. SQLITE & VERİTABANI BAĞDAŞTIRICILARI (sqflite / sqflite_common_ffi)
+Telif Hakkı (c) Alexandre Roux ve katkıda bulunanlar.
+Lisans: BSD 2-Clause License / MIT License
+
+3. KRİPTOGRAFİ VE GÜVENLİK (encrypt, crypto)
+Telif Hakkı (c) Leocad Ltd. ve katkıda bulunanlar.
+Lisans: BSD 2-Clause / Apache 2.0 License
+
+4. ARAYÜZ, MARKDOWN VE GRAFİK BİLEŞENLERİ (flutter_markdown, flutter_math_fork vb.)
+Telif Hakkı (c) İlgili paket geliştiricileri.
+Lisanslar: MIT, Apache 2.0 ve BSD varyantları.
+
+---
+
+GENEL LİSANS KOŞULLARI ÖZETİ (MIT / BSD):
+Yukarıda adı geçen yazılımlar "OLDUĞU GİBİ" (AS IS) esasıyla sunulmuş olup, geliştiricileri veya telif hakkı sahipleri hiçbir özel, arızi veya dolaylı zarardan sorumlu tutulamaz. Yazılımların kopyalanması, değiştirilmesi ve dağıtılması yukarıdaki telif hakkı bildiriminin korunması şartıyla serbesttir.
+
+Uygulama içerisindeki tüm bağımlılıkların ve paketlerin tam lisans metinlerine, GümüşNot içerisindeki "Ayarlar > Hakkında > Açık Kaynak Lisansları" bölümünden dinamik olarak erişilebilir.

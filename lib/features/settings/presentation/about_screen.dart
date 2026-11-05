@@ -129,6 +129,7 @@ class AboutScreen extends StatelessWidget {
                     Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 8,
+                      runSpacing: 4,
                       children: [
                         TextButton.icon(
                           onPressed: () {
@@ -149,6 +150,31 @@ class AboutScreen extends StatelessWidget {
                           },
                           icon: const Icon(Icons.privacy_tip_outlined, size: 16),
                           label: const Text('Gizlilik Politikası'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            showLicensePage(
+                              context: context,
+                              applicationName: 'GümüşNot',
+                              applicationVersion: '1.0.2',
+                              applicationIcon: Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Icon(
+                                  Icons.edit_note_rounded,
+                                  size: 32,
+                                  color: Theme.of(context).primaryColor,
+                                ),
+                              ),
+                              applicationLegalese: '© 2026 Ufuk Kartal. Tüm hakları saklıdır.',
+                            );
+                          },
+                          icon: const Icon(Icons.code_rounded, size: 16),
+                          label: const Text('Açık Kaynak Lisansları'),
                         ),
                       ],
                     ),

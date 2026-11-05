@@ -797,6 +797,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               );
             },
           ),
+          const Divider(height: 1, indent: 56),
+          ListTile(
+            leading: const Icon(Icons.code_rounded, color: Colors.purple),
+            title: const Text('Açık Kaynak Lisansları'),
+            subtitle: const Text('Kullanılan kütüphaneler, telif bildirimleri ve lisanslar'),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () {
+              showLicensePage(
+                context: context,
+                applicationName: 'GümüşNot',
+                applicationVersion: '1.0.2',
+                applicationLegalese: '© 2026 Ufuk Kartal. Tüm hakları saklıdır.',
+              );
+            },
+          ),
         ],
       ),
     );
