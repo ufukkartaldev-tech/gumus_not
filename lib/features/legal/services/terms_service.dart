@@ -44,7 +44,7 @@ class TermsService {
 ---
 
 ### 1. TARAFLAR VE KABUL
-İşbu Kullanıcı Sözleşmesi ("Sözleşme"), GümüşNot uygulamasını ("Uygulama") kuran, çalıştıran veya kullanan birey ("Kullanıcı") ile Uygulama Geliştiricisi (Ufuk Kartal [İletişim: ufukkartal.dev@gmail.com]) arasında akdedilmiştir. Kullanıcı, en az 13 yaşında olduğunu (veya yerel mevzuatın gerektirdiği reşitlik yaşında bulunduğunu) ve Uygulamayı cihazına indirerek, kurarak, açarak veya çalıştırılabilir (.exe / paket) dosyalarını kullanarak bu şartların tamamını peşinen kabul ettiğini beyan eder.
+İşbu Kullanıcı Sözleşmesi ("Sözleşme"), GümüşNot uygulamasını ("Uygulama") kuran, çalıştıran veya kullanan birey ("Kullanıcı") ile Uygulama Geliştiricisi (Ufuk Kartal [İletişim: ufuk.kartal.dev@gmail.com]) arasında akdedilmiştir. Kullanıcı, en az 13 yaşında olduğunu (veya yerel mevzuatın gerektirdiği reşitlik yaşında bulunduğunu) ve Uygulamayı cihazına indirerek, kurarak, açarak veya çalıştırılabilir (.exe / paket) dosyalarını kullanarak bu şartların tamamını peşinen kabul ettiğini beyan eder.
 
 ---
 

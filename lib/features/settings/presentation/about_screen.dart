@@ -107,6 +107,15 @@ class AboutScreen extends StatelessWidget {
                       style: TextStyle(fontSize: 14),
                       textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'ufuk.kartal.dev@gmail.com',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).primaryColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     const Divider(),
                     const SizedBox(height: 16),
