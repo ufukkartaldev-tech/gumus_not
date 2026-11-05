@@ -4,7 +4,7 @@ class TermsService {
   static const String keyAccepted = 'has_accepted_terms';
   static const String keyAcceptedDate = 'terms_accepted_date';
   static const String keyAcceptedVersion = 'terms_accepted_version';
-  static const String currentVersion = '1.0.1';
+  static const String currentVersion = '1.0.2';
 
   /// Kullanıcının sözleşmeyi daha önce kabul edip etmediğini döner.
   static Future<bool> hasAcceptedTerms() async {
@@ -39,12 +39,12 @@ class TermsService {
 # GÜMÜŞNOT KULLANIM ŞARTLARI VE KULLANICI SÖZLEŞMESİ
 
 **Son Güncelleme:** 05 Kasım 2026  
-**Sürüm:** $currentVersion
+**Sürüm:** $currentVersion (Masaüstü & Çoklu Platform)
 
 ---
 
 ### 1. TARAFLAR VE KABUL
-İşbu Kullanıcı Sözleşmesi ("Sözleşme"), GümüşNot uygulamasını ("Uygulama") kullanan birey ("Kullanıcı") ile Uygulama Geliştiricisi (Ufuk Kartal [İletişim: ufukkartal.dev@gmail.com]) arasında akdedilmiştir. Kullanıcı, en az 13 yaşında olduğunu (veya yerel mevzuatın gerektirdiği reşitlik yaşında bulunduğunu) ve Uygulamayı cihazına yükleyerek, açarak veya kullanarak bu şartların tamamını peşinen kabul ettiğini beyan eder.
+İşbu Kullanıcı Sözleşmesi ("Sözleşme"), GümüşNot uygulamasını ("Uygulama") kuran, çalıştıran veya kullanan birey ("Kullanıcı") ile Uygulama Geliştiricisi (Ufuk Kartal [İletişim: ufukkartal.dev@gmail.com]) arasında akdedilmiştir. Kullanıcı, en az 13 yaşında olduğunu (veya yerel mevzuatın gerektirdiği reşitlik yaşında bulunduğunu) ve Uygulamayı cihazına indirerek, kurarak, açarak veya çalıştırılabilir (.exe / paket) dosyalarını kullanarak bu şartların tamamını peşinen kabul ettiğini beyan eder.
 
 ---
 
@@ -59,28 +59,30 @@ b) Geliştirici, sıfır-bilgi (zero-knowledge) ilkesi gereği Kullanıcının b
 
 ---
 
-### 4. YEDEKLEME VE VERİ KAYBI SORUMLULUĞU
-Kullanıcı, notlarının ve dosyalarının düzenli yedeğini (dışa aktarma, harici yedekleme vb.) almaktan münhasıran kendisi sorumludur. Cihaz arızası, işletim sistemi çökmeleri/güncellemeleri, depolama alanı yetersizliği veya üçüncü taraf yazılımlardan kaynaklı veri kayıplarından Geliştirici sorumlu tutulamaz.
+### 4. YEDEKLEME, DOSYA SİSTEMİ VE VERİ KAYBI SORUMLULUĞU
+a) Kullanıcı, notlarının ve dosyalarının düzenli yedeğini (dışa aktarma, harici yedekleme vb.) almaktan münhasıran kendisi sorumludur.  
+b) Cihaz arızası, işletim sistemi çökmeleri/güncellemeleri, depolama alanı yetersizliği, işletim sistemi yetkilendirmeleri (Windows UAC / Yönetici hakları), disk yazma izinleri veya harici antivirüslerin dosyaları karantinaya alması/engellemesi kaynaklı veri kayıplarından Geliştirici hukuki veya maddi olarak sorumlu tutulamaz.
 
 ---
 
-### 5. GARANTİ REDDİ ("OLDUĞU GİBİ" / "AS IS")
-Uygulama, "olduğu gibi" ve "mevcut olduğu şekilde", herhangi bir açık veya zımni garanti verilmeksizin sunulmaktadır. Geliştirici, uygulamanın kesintisiz, hatasız veya her ortamda kusursuz çalışacağını taahhüt etmez.
+### 5. GARANTİ REDDİ VE GÜVENLİK YAZILIMI UYARILARI ("AS IS")
+a) Uygulama, "olduğu gibi" ve "mevcut olduğu şekilde", herhangi bir açık veya zımni garanti verilmeksizin sunulmaktadır. Geliştirici, uygulamanın kesintisiz, hatasız veya her ortamda kusursuz çalışacağını taahhüt etmez.  
+b) Uygulama bağımsız bir geliştirici tarafından sunulmakta olup, dijital kod imzalama sertifikası durumuna bağlı olarak işletim sistemi güvenlik mekanizmaları (Windows SmartScreen, Defender vb.) veya üçüncü taraf antivirüs programları uyarı verebilir. Kullanıcı; işletim sistemi, güvenlik duvarı veya antivirüs uyarılarından kaynaklı kesintilerden, engellemelerden veya yanlış pozitif (false-positive) durumlardan Geliştiricinin sorumlu olmadığını peşinen kabul eder.
 
 ---
 
 ### 6. ÜÇÜNCÜ TARAF ENTEGRASYONLARI VE YAPAY ZEKA (AI) SERVİSLERİ
-Uygulama içerisinden entegre edilen veya Kullanıcının kendi API anahtarlarıyla (Bring Your Own Key - BYOK: OpenAI, Google Gemini vb.) bağlandığı üçüncü taraf servislerin sağladığı yanıtların doğruluğu, kesintileri ve bu servislere Kullanıcı tarafından iletilen veriler Kullanıcının kendi sorumluluğundadır. Kullanıcı, üçüncü taraf API servislerine gönderdiği verilerin gizliliğinden, kullanım kotalarından/faturalandırmalarından ve üçüncü taraf hizmet sağlayıcıların kendi gizlilik ve hizmet koşullarına tabi olduğunu peşinen kabul eder.
+Uygulama içerisinden entegre edilen veya Kullanıcının kendi API anahtarlarıyla (Bring Your Own Key - BYOK: OpenAI, Google Gemini vb.) bağlandığı üçüncü taraf servislerin sağladığı yanıtların doğruluğu, kesintileri ve bu servislere Kullanıcı tarafından iletilen veriler Kullanıcının kendi sorumluluğundadır. Kullanıcı, üçüncü taraf API servislerine gönderdiği verilerin gizliliğinden, kullanım kotalarından/faturalandırmalarından ve üçüncü taraf hizmet sağlayıcıların kendi gizlilik ve hizmet koşullarına tabi olduğunu kabul eder.
 
 ---
 
-### 7. FİKRİ MÜLKİYET VE KÖTÜYE KULLANIM
-Uygulamanın kaynak kodlarını tersine mühendislikle çözme, güvenlik/lisans mekanizmalarını baypas etme veya kötü amaçlı faaliyetlerde bulunma girişimlerinde Geliştirici, Kullanıcının kullanım hakkını tek taraflı feshetme ve yasal yollara başvurma hakkını saklı tutar.
+### 7. FİKRİ MÜLKİYET VE TERSİNE MÜHENDİSLİK YASAĞI
+Uygulamanın çalıştırılabilir ikili dosyalarını (.exe, .dll vb.), kaynak kodlarını veya varlıklarını tersine mühendislikle çözme, kaynak koda dönüştürme (decompile), ayrıştırma (disassemble), güvenlik mekanizmalarını baypas etme veya kötü amaçlı faaliyetlerde bulunma girişimleri kesinlikle yasaktır. Bu tür girişimlerde Geliştirici, Kullanıcının kullanım hakkını tek taraflı feshetme ve yasal yollara başvurma hakkını saklı tutar.
 
 ---
 
 ### 8. DEĞİŞİKLİKLER
-Geliştirici, yasal gereksinimler veya teknik güncellemeler doğrultusunda işbu şartları güncelleme hakkını saklı tutar. Güncel metin uygulama içerisinde veya ilgili proje sayfasında yayımlandığı andan itibaren geçerlilik kazanır.
+Geliştirici, yasal gereksinimler veya teknik güncellemeler doğrultusunda işbu şartları güncelleme hakkını saklı tutar. Güncel metin uygulama içerisinde veya ilgili proje dağıtımında yayımlandığı andan itibaren geçerlilik kazanır.
 
 ---
 
