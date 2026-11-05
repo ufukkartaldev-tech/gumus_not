@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:connected_notebook/features/legal/services/terms_service.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
+import 'package:connected_notebook/features/legal/presentation/privacy_screen.dart';
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
 
 /// İlk açılışta kullanıcının sözleşmeyi onaylamasını zorunlu kılan karşılama ekranı.
@@ -41,6 +42,12 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
   void _openTermsDetails() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => const TermsScreen()),
+    );
+  }
+
+  void _openPrivacyDetails() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (context) => const PrivacyScreen()),
     );
   }
 
@@ -126,17 +133,37 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
 
                     const SizedBox(height: 20),
 
-                    // Sözleşmeyi İncele Butonu
-                    OutlinedButton.icon(
-                      onPressed: _openTermsDetails,
-                      icon: const Icon(Icons.description_outlined, size: 20),
-                      label: const Text('Kullanıcı Sözleşmesinin Tamamını İncele'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                    // Belgeleri İncele Butonları
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _openTermsDetails,
+                            icon: const Icon(Icons.description_outlined, size: 18),
+                            label: const Text('Kullanıcı Sözleşmesi', style: TextStyle(fontSize: 12)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _openPrivacyDetails,
+                            icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                            label: const Text('Gizlilik Politikası', style: TextStyle(fontSize: 12)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
 
                     const SizedBox(height: 24),
@@ -174,7 +201,7 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
                             ),
                             Expanded(
                               child: Text(
-                                'En az 13 yaşında olduğumu, Kullanım Şartları ve Kullanıcı Sözleşmesi\'ni okuduğumu ve kabul ettiğimi onaylıyorum.',
+                                'En az 13 yaşında olduğumu, Kullanıcı Sözleşmesi ve Gizlilik Politikası\'nı okuduğumu ve kabul ettiğimi onaylıyorum.',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: _accepted ? FontWeight.w600 : FontWeight.normal,

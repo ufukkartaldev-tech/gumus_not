@@ -13,6 +13,7 @@ import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
+import 'package:connected_notebook/features/legal/presentation/privacy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -769,17 +770,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildLegalSection() {
     return Card(
-      child: ListTile(
-        leading: const Icon(Icons.gavel_outlined, color: Colors.teal),
-        title: const Text('Kullanıcı Sözleşmesi ve Şartlar'),
-        subtitle: const Text('Kullanım şartları, veri güvenliği ve sorumluluk reddi'),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const TermsScreen()),
-          );
-        },
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.gavel_outlined, color: Colors.teal),
+            title: const Text('Kullanıcı Sözleşmesi ve Şartlar'),
+            subtitle: const Text('Kullanım kuralları, masaüstü şartları ve sorumluluk reddi'),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const TermsScreen()),
+              );
+            },
+          ),
+          const Divider(height: 1, indent: 56),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined, color: Colors.blue),
+            title: const Text('Gizlilik Politikası (KVKK / Mahremiyet)'),
+            subtitle: const Text('Yerel öncelikli mimari, sıfır-bilgi ve veri güvenliği'),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const PrivacyScreen()),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

@@ -21,6 +21,7 @@ import 'package:connected_notebook/features/security/services/biometric_service.
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
 import 'package:connected_notebook/features/legal/services/terms_service.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
+import 'package:connected_notebook/features/legal/presentation/privacy_screen.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_acceptance_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -231,6 +232,7 @@ class ConnectedNotebookApp extends StatelessWidget {
                   ),
                   '/terms-acceptance': (context) => const TermsAcceptanceScreen(),
                   '/terms': (context) => const TermsScreen(),
+                  '/privacy': (context) => const PrivacyScreen(),
                   '/lock': (context) => const LockScreen(),
                   '/': (context) => const MainScreen(),
                   '/notes': (context) => const NoteListScreen(),

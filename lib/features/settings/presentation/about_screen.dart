@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
+import 'package:connected_notebook/features/legal/presentation/privacy_screen.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -124,16 +125,32 @@ class AboutScreen extends StatelessWidget {
                        textAlign: TextAlign.center,
                        style: TextStyle(fontStyle: FontStyle.italic),
                     ),
-                    const SizedBox(height: 16),
-                    TextButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const TermsScreen()),
-                        );
-                      },
-                      icon: const Icon(Icons.gavel_rounded, size: 16),
-                      label: const Text('Kullanıcı Sözleşmesi ve Şartlar'),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const TermsScreen()),
+                            );
+                          },
+                          icon: const Icon(Icons.gavel_rounded, size: 16),
+                          label: const Text('Kullanıcı Sözleşmesi'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const PrivacyScreen()),
+                            );
+                          },
+                          icon: const Icon(Icons.privacy_tip_outlined, size: 16),
+                          label: const Text('Gizlilik Politikası'),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     Text(
