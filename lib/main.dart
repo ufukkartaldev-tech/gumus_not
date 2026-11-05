@@ -19,6 +19,9 @@ import 'package:connected_notebook/features/calendar/presentation/calendar_scree
 import 'package:connected_notebook/features/security/presentation/lock_screen.dart';
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
+import 'package:connected_notebook/features/legal/services/terms_service.dart';
+import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
+import 'package:connected_notebook/features/legal/presentation/terms_acceptance_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -176,7 +179,7 @@ class ConnectedNotebookApp extends StatelessWidget {
                 CommandPaletteIntent: CallbackAction<CommandPaletteIntent>(
                   onInvoke: (intent) {
                     final route = AppLockRouteObserver.currentRoute;
-                    if (route == '/lock' || route == '/splash') {
+                    if (route == '/lock' || route == '/splash' || route == '/terms-acceptance') {
                       return null;
                     }
                     final context = navigatorKey.currentContext;
@@ -189,7 +192,7 @@ class ConnectedNotebookApp extends StatelessWidget {
                 NewNoteIntent: CallbackAction<NewNoteIntent>(
                   onInvoke: (intent) {
                     final route = AppLockRouteObserver.currentRoute;
-                    if (route == '/lock' || route == '/splash') {
+                    if (route == '/lock' || route == '/splash' || route == '/terms-acceptance') {
                       return null;
                     }
                     final context = navigatorKey.currentContext;
@@ -208,10 +211,17 @@ class ConnectedNotebookApp extends StatelessWidget {
                 theme: themeProvider.lightTheme,
                 darkTheme: themeProvider.darkTheme,
                 themeMode: themeProvider.themeMode,
-                initialRoute: kIsWeb ? '/' : '/splash',
+                initialRoute: '/splash',
                 routes: {
                   '/splash': (context) => SplashScreen(
                     onInitialized: () async {
+                      final hasAccepted = await TermsService.hasAcceptedTerms();
+                      if (!hasAccepted) {
+                        if (context.mounted) {
+                          Navigator.of(context).pushReplacementNamed('/terms-acceptance');
+                        }
+                        return;
+                      }
                       final biometricService = BiometricService();
                       final isLockEnabled = await biometricService.isAppLockEnabled();
                       if (context.mounted) {
@@ -219,6 +229,8 @@ class ConnectedNotebookApp extends StatelessWidget {
                       }
                     },
                   ),
+                  '/terms-acceptance': (context) => const TermsAcceptanceScreen(),
+                  '/terms': (context) => const TermsScreen(),
                   '/lock': (context) => const LockScreen(),
                   '/': (context) => const MainScreen(),
                   '/notes': (context) => const NoteListScreen(),

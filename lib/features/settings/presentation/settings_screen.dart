@@ -12,6 +12,7 @@ import 'package:connected_notebook/features/security/services/biometric_service.
 import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
+import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -185,6 +186,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _buildThemeSection(),
           const SizedBox(height: 24),
           _buildWidgetSection(),
+          const SizedBox(height: 24),
+          _buildLegalSection(),
           const SizedBox(height: 24),
           _buildAboutSection(),
         ],
@@ -758,6 +761,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => const WidgetScreen()),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildLegalSection() {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.gavel_outlined, color: Colors.teal),
+        title: const Text('Kullanıcı Sözleşmesi ve Şartlar'),
+        subtitle: const Text('Kullanım şartları, veri güvenliği ve sorumluluk reddi'),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const TermsScreen()),
           );
         },
       ),
