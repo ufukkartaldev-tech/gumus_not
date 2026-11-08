@@ -209,6 +209,81 @@ void main() {
     });
   });
 
+  group('Vault Envelope Isolation (git repository + archives)', () {
+    void seedWorkspaceWithVault(Directory dir) {
+      Directory('${dir.path}/notes').createSync(recursive: true);
+      File('${dir.path}/notes/not.md')
+          .writeAsStringSync('---\ntitle: Not\n---\nIcerik');
+      File('${dir.path}/.vault_key.json')
+          .writeAsStringSync('{"version":1,"ciphertext":"wrapped-dek"}');
+      Directory('${dir.path}/.git').createSync(recursive: true);
+      File('${dir.path}/.git/config').writeAsStringSync('[core]\n');
+    }
+
+    List<String> archiveNames(List<int> zipBytes) =>
+        ZipDecoder().decodeBytes(zipBytes).files.map((f) => f.name).toList();
+
+    test('zipWorkspace skips .git but keeps the envelope by default', () async {
+      seedWorkspaceWithVault(sourceDir);
+
+      final zipBytes = await MarkdownBackupUtils.zipWorkspace(root: sourceDir);
+      final names = archiveNames(zipBytes!);
+
+      expect(names, contains('notes/not.md'));
+      expect(names, contains(MarkdownBackupUtils.vaultKeyEnvelopeFileName));
+      expect(names, isNot(contains('.git/config')));
+    });
+
+    test('portable ZIP archive never carries the vault envelope', () async {
+      seedWorkspaceWithVault(sourceDir);
+
+      final zipBytes = await MarkdownBackupUtils.createZipBackup(root: sourceDir);
+      final names = archiveNames(zipBytes!);
+
+      expect(names, contains('notes/not.md'));
+      expect(names, isNot(contains('.vault_key.json')));
+    });
+
+    test('password-encrypted backup keeps the envelope for cross-device restore',
+        () async {
+      seedWorkspaceWithVault(sourceDir);
+
+      final encBytes = await MarkdownBackupUtils.createEncryptedBackup(
+        password: 'KasaParolasi!2026',
+        pbkdf2Iterations: 2000,
+        root: sourceDir,
+      );
+      final zipBytes = MarkdownBackupUtils.decryptBackupPayload(
+        encBytes!,
+        'KasaParolasi!2026',
+      );
+
+      expect(archiveNames(zipBytes), contains('.vault_key.json'));
+    });
+
+    test('restoring a portable archive leaves the local envelope untouched',
+        () async {
+      Directory('${restoreDir.path}/notes').createSync(recursive: true);
+      final localEnvelope = File('${restoreDir.path}/.vault_key.json')
+        ..writeAsStringSync('{"local":true}');
+      seedWorkspaceWithVault(sourceDir);
+
+      final zipBytes = await MarkdownBackupUtils.createZipBackup(root: sourceDir);
+      await MarkdownBackupUtils.restoreZipBackup(
+        zipBytes!,
+        root: restoreDir,
+        replaceExisting: true,
+      );
+
+      expect(localEnvelope.existsSync(), isTrue);
+      expect(localEnvelope.readAsStringSync(), '{"local":true}');
+      expect(
+        File('${restoreDir.path}/notes/not.md').readAsStringSync(),
+        contains('Icerik'),
+      );
+    });
+  });
+
   group('Path Traversal & Security Defenses', () {
     test('extractWorkspace rejects relative traversal, absolute paths, and Windows drive colons', () async {
       final archive = Archive()

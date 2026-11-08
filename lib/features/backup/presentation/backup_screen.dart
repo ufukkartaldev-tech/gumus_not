@@ -690,7 +690,7 @@ class _BackupScreenState extends State<BackupScreen> {
                                 SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'DİKKAT: ZIP dosyası şifresiz düz metin Markdown içerir. Notlarınız herhangi bir metin editörüyle okunabilir.',
+                                    'DİKKAT: ZIP dosyası şifresiz düz metin Markdown içerir. Notlarınız herhangi bir metin editörüyle okunabilir. Kasa anahtarı (.vault_key.json) arşive dahil edilmez.',
                                     style: TextStyle(fontSize: 12),
                                   ),
                                 ),

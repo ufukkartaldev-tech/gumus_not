@@ -46,8 +46,11 @@ class InvalidVaultPasswordException extends NoteDecryptionException {
 ///   128-bit salt, and deterministically wiped from memory immediately after
 ///   wrapping/unwrapping the DEK.
 /// - **Envelope (`.vault_key.json`)**: Stores the KDF parameters, salt, IV, and
-///   the AES-256-GCM encrypted DEK inside the notes directory so the vault
-///   travels safely with Git repositories, folder copies, and ZIP backups.
+///   the AES-256-GCM encrypted DEK inside the notes directory so the vault can
+///   be recovered from a folder copy or a password-encrypted backup. The
+///   workspace Git repository ignores the file and the portable (unencrypted)
+///   ZIP export leaves it behind on purpose, because the envelope is exactly
+///   the material an offline password guess needs.
 class NoteEncryptionService {
   NoteEncryptionService({
     Future<String?> Function(String key)? keyReader,

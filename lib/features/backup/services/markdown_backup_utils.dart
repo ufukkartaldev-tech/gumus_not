@@ -51,6 +51,24 @@ class MarkdownBackupUtils {
   static const int v2HeaderTotalLength = 5 + 4 + saltLength + ivLength; // 41 bytes
   static const int defaultPbkdf2Iterations = 120000;
 
+  /// Password-protected vault envelope that wraps the Data Encryption Key.
+  static const String vaultKeyEnvelopeFileName = '.vault_key.json';
+
+  /// Returns true when [relativePath] must be left out of the archive.
+  static bool _isExcludedFromArchive(
+    String relativePath, {
+    required bool includeVaultEnvelope,
+  }) {
+    if (relativePath == '.git' || relativePath.startsWith('.git/')) {
+      return true;
+    }
+    if (!includeVaultEnvelope &&
+        p.basename(relativePath) == vaultKeyEnvelopeFileName) {
+      return true;
+    }
+    return false;
+  }
+
   static Future<Directory> _root() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -190,7 +208,16 @@ class MarkdownBackupUtils {
 
   /// Returns zip bytes of the whole workspace, or null when the workspace
   /// does not exist yet. The optional [root] override exists for tests.
-  static Future<List<int>?> zipWorkspace({Directory? root}) async {
+  ///
+  /// The `.git` directory is always skipped. When [includeVaultEnvelope] is
+  /// `false`, the `.vault_key.json` envelope is skipped as well: portable
+  /// archives are unencrypted, so shipping the wrapped vault key inside them
+  /// would hand out offline password-cracking material. Password-encrypted
+  /// backups keep the envelope so the vault stays restorable elsewhere.
+  static Future<List<int>?> zipWorkspace({
+    Directory? root,
+    bool includeVaultEnvelope = true,
+  }) async {
     final dir = root ?? await _root();
     if (!dir.existsSync()) return null;
 
@@ -200,7 +227,12 @@ class MarkdownBackupUtils {
       if (entity is! File) continue;
       final relative =
           p.relative(entity.path, from: dir.path).replaceAll('\\', '/');
-      if (relative.startsWith('.git')) continue;
+      if (_isExcludedFromArchive(
+        relative,
+        includeVaultEnvelope: includeVaultEnvelope,
+      )) {
+        continue;
+      }
       final bytes = entity.readAsBytesSync();
       archive.addFile(ArchiveFile(relative, bytes.length, bytes));
       fileCount++;
@@ -336,12 +368,16 @@ class MarkdownBackupUtils {
   }
 
   /// Creates a local encrypted backup payload (.enc) of the workspace.
+  ///
+  /// Unlike the portable archive, the encrypted payload keeps the
+  /// `.vault_key.json` envelope so encrypted notes stay restorable on another
+  /// device; the backup password protects the whole archive.
   static Future<Uint8List?> createEncryptedBackup({
     required String password,
     int? pbkdf2Iterations,
     Directory? root,
   }) async {
-    final zipBytes = await zipWorkspace(root: root);
+    final zipBytes = await zipWorkspace(root: root, includeVaultEnvelope: true);
     if (zipBytes == null || zipBytes.isEmpty) {
       throw const EmptyBackupException('Yedeklenecek not veya şablon bulunamadı.');
     }
@@ -385,8 +421,11 @@ class MarkdownBackupUtils {
   }
 
   /// Creates an unencrypted portable zip archive of the workspace.
+  ///
+  /// The vault envelope is deliberately excluded: this archive is plain text
+  /// and must never carry the wrapped Data Encryption Key.
   static Future<List<int>?> createZipBackup({Directory? root}) async {
-    final zipBytes = await zipWorkspace(root: root);
+    final zipBytes = await zipWorkspace(root: root, includeVaultEnvelope: false);
     if (zipBytes == null || zipBytes.isEmpty) {
       throw const EmptyBackupException('Yedeklenecek not veya şablon bulunamadı.');
     }
