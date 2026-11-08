@@ -209,7 +209,10 @@ class CloudSyncService {
         return {'success': false, 'message': 'Parola yanlış! Yedeğiniz açılamadı. ❌'};
       }
 
-      // 4. Zip'i aç ve markdown dosyalarını yedekteki haliyle değiştir
+      // 4. Zip'i aç ve markdown dosyalarını yedekteki haliyle değiştir.
+      // `restoreArchive` bir güvenlik anlık görüntüsü alır ve yarıda kalan bir
+      // geri yüklemede çalışma alanını geri alır; `extractWorkspace` bunu
+      // yapmadığı için doğrudan çağrılmaz (SRS Section 4.2).
       final Archive archive;
       try {
         archive = ZipDecoder().decodeBytes(decryptedZipBytes);
@@ -217,7 +220,7 @@ class CloudSyncService {
         return {'success': false, 'message': 'Parola yanlış veya yedek arşivi bozuk! ❌'};
       }
 
-      final restoredCount = await MarkdownBackupUtils.extractWorkspace(
+      final restoredCount = await MarkdownBackupUtils.restoreArchive(
         archive,
         replaceExisting: true,
       );

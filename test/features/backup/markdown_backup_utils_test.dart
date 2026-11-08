@@ -284,6 +284,86 @@ void main() {
     });
   });
 
+  group('Restore safety snapshot & rollback', () {
+    test('restoreArchive replaces the workspace on success', () async {
+      Directory('${restoreDir.path}/notes').createSync(recursive: true);
+      File('${restoreDir.path}/notes/eski.md').writeAsStringSync('eski');
+
+      final archive = Archive()
+        ..addFile(ArchiveFile('notes/basari.md', 5, utf8.encode('yeni1')));
+
+      final count = await MarkdownBackupUtils.restoreArchive(
+        archive,
+        root: restoreDir,
+        replaceExisting: true,
+      );
+
+      expect(count, 1);
+      expect(
+        File('${restoreDir.path}/notes/basari.md').readAsStringSync(),
+        'yeni1',
+      );
+      expect(File('${restoreDir.path}/notes/eski.md').existsSync(), isFalse);
+    });
+
+    test('restoreArchive rolls back a partially applied restore', () async {
+      // A file sitting where the archive needs a directory makes the extraction
+      // fail after the first entry has already been written.
+      Directory('${restoreDir.path}/notes').createSync(recursive: true);
+      File('${restoreDir.path}/notes/mevcut.md').writeAsStringSync('Orijinal not');
+      File('${restoreDir.path}/notes/sub').writeAsStringSync('engel');
+
+      final archive = Archive()
+        ..addFile(ArchiveFile('notes/a.md', 5, utf8.encode('yeni1')))
+        ..addFile(ArchiveFile('notes/sub/not.md', 5, utf8.encode('yeni2')));
+
+      await expectLater(
+        MarkdownBackupUtils.restoreArchive(
+          archive,
+          root: restoreDir,
+          replaceExisting: true,
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      // The snapshot was written back, so the deleted note survives.
+      expect(File('${restoreDir.path}/notes/mevcut.md').existsSync(), isTrue);
+      expect(
+        File('${restoreDir.path}/notes/mevcut.md').readAsStringSync(),
+        'Orijinal not',
+      );
+      // The half-restored file must not be left behind.
+      expect(File('${restoreDir.path}/notes/a.md').existsSync(), isFalse);
+    });
+
+    test('restoreZipBackup rolls back through the same safety snapshot',
+        () async {
+      Directory('${restoreDir.path}/notes').createSync(recursive: true);
+      File('${restoreDir.path}/notes/mevcut.md').writeAsStringSync('Orijinal not');
+      File('${restoreDir.path}/notes/sub').writeAsStringSync('engel');
+
+      final archive = Archive()
+        ..addFile(ArchiveFile('notes/a.md', 5, utf8.encode('yeni1')))
+        ..addFile(ArchiveFile('notes/sub/not.md', 5, utf8.encode('yeni2')));
+      final zipBytes = ZipEncoder().encode(archive)!;
+
+      await expectLater(
+        MarkdownBackupUtils.restoreZipBackup(
+          zipBytes,
+          root: restoreDir,
+          replaceExisting: true,
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(
+        File('${restoreDir.path}/notes/mevcut.md').readAsStringSync(),
+        'Orijinal not',
+      );
+      expect(File('${restoreDir.path}/notes/a.md').existsSync(), isFalse);
+    });
+  });
+
   group('Path Traversal & Security Defenses', () {
     test('extractWorkspace rejects relative traversal, absolute paths, and Windows drive colons', () async {
       final archive = Archive()

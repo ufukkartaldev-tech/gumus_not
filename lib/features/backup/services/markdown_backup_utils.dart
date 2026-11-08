@@ -388,19 +388,25 @@ class MarkdownBackupUtils {
     );
   }
 
-  /// Restores workspace from an encrypted backup payload (.enc).
-  /// Employs automatic safety snapshotting and rollback on failure.
-  static Future<int> restoreEncryptedBackup(
-    List<int> encBytes,
-    String password, {
+  /// Restores a decoded workspace [archive] into `<documents>/GumusNot` (or
+  /// [root]) behind an automatic safety snapshot.
+  ///
+  /// Every file under `notes/` and `templates/` is copied to a temporary
+  /// snapshot before extraction starts. If extraction fails, or [replaceExisting]
+  /// already removed the previous files, the snapshot is written back so a
+  /// partial restore can never destroy the user's workspace.
+  ///
+  /// Callers that already hold a decoded archive (the encrypted cloud backup
+  /// path, for example) must use this instead of [extractWorkspace], because
+  /// [extractWorkspace] performs no rollback.
+  static Future<int> restoreArchive(
+    Archive archive, {
     Directory? root,
     bool replaceExisting = false,
   }) async {
-    final zipBytes = decryptBackupPayload(encBytes, password);
-    final archive = ZipDecoder().decodeBytes(zipBytes);
     final targetDir = root ?? await _root();
-
     final snapshotDir = await _createSafetySnapshot(targetDir);
+
     try {
       final count = await extractWorkspace(
         archive,
@@ -418,6 +424,23 @@ class MarkdownBackupUtils {
       }
       rethrow;
     }
+  }
+
+  /// Restores workspace from an encrypted backup payload (.enc).
+  /// Employs automatic safety snapshotting and rollback on failure.
+  static Future<int> restoreEncryptedBackup(
+    List<int> encBytes,
+    String password, {
+    Directory? root,
+    bool replaceExisting = false,
+  }) async {
+    final zipBytes = decryptBackupPayload(encBytes, password);
+    final archive = ZipDecoder().decodeBytes(zipBytes);
+    return restoreArchive(
+      archive,
+      root: root,
+      replaceExisting: replaceExisting,
+    );
   }
 
   /// Creates an unencrypted portable zip archive of the workspace.
@@ -440,25 +463,10 @@ class MarkdownBackupUtils {
     bool replaceExisting = false,
   }) async {
     final archive = ZipDecoder().decodeBytes(zipBytes);
-    final targetDir = root ?? await _root();
-
-    final snapshotDir = await _createSafetySnapshot(targetDir);
-    try {
-      final count = await extractWorkspace(
-        archive,
-        root: targetDir,
-        replaceExisting: replaceExisting,
-      );
-      if (snapshotDir.existsSync()) {
-        snapshotDir.deleteSync(recursive: true);
-      }
-      return count;
-    } catch (e) {
-      await _rollbackFromSafetySnapshot(snapshotDir, targetDir);
-      if (snapshotDir.existsSync()) {
-        snapshotDir.deleteSync(recursive: true);
-      }
-      rethrow;
-    }
+    return restoreArchive(
+      archive,
+      root: root,
+      replaceExisting: replaceExisting,
+    );
   }
 }
