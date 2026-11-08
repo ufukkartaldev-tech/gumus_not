@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart' as enc;
@@ -42,9 +43,12 @@ class InvalidVaultPasswordException extends NoteDecryptionException {
 ///   when the vault is locked, and optionally cached in platform secure storage
 ///   (`FlutterSecureStorage`).
 /// - **KEK (Key Encryption Key)**: Derived from the user's Master Password via
-///   `PBKDF2-HMAC-SHA256` (120,000 iterations by default) with a random
-///   128-bit salt, and deterministically wiped from memory immediately after
-///   wrapping/unwrapping the DEK.
+///   `PBKDF2-HMAC-SHA256` (600,000 iterations by default, the OWASP 2023
+///   guidance) with a random 128-bit salt, and deterministically wiped from
+///   memory immediately after wrapping/unwrapping the DEK.
+///   Envelopes written by older builds carry their own iteration count and are
+///   re-wrapped transparently the next time the password is entered; see
+///   [rewrapEnvelopeIfOutdated].
 /// - **Envelope (`.vault_key.json`)**: Stores the KDF parameters, salt, IV, and
 ///   the AES-256-GCM encrypted DEK inside the notes directory so the vault can
 ///   be recovered from a folder copy or a password-encrypted backup. The
@@ -67,7 +71,7 @@ class NoteEncryptionService {
   static const String _keyName = 'note_vault_key';
   static const String _payloadPrefix = 'enc:v1:';
   static const String envelopeFileName = '.vault_key.json';
-  static const int defaultPbkdf2Iterations = 120000;
+  static const int defaultPbkdf2Iterations = 600000;
   static const int minPbkdf2Iterations = 1000;
   static const int maxPbkdf2Iterations = 5000000;
 
@@ -217,19 +221,54 @@ class NoteEncryptionService {
   ///
   /// Changing the master password only re-wraps the DEK in `.vault_key.json`
   /// without needing to re-encrypt any note files.
+  ///
+  /// The envelope is always written atomically: it is the only copy of the
+  /// wrapped DEK, so a torn write would make every encrypted note unreadable.
   Future<void> setupMasterPassword(String masterPassword) async {
     if (masterPassword.trim().isEmpty) {
       throw ArgumentError('Master parola boş olamaz.');
     }
     final dekBytes = await _getOrCreateDekBytes();
+    await _writeWrappedEnvelope(
+      dekBytes: dekBytes,
+      masterPassword: masterPassword,
+      iterations: _pbkdf2Iterations,
+    );
+  }
 
+  /// Derives a 32-byte KEK on a background isolate.
+  ///
+  /// A 600,000-iteration PBKDF2 run costs well over a second of pure CPU time,
+  /// so deriving it on the UI isolate would freeze the unlock screen.
+  Future<Uint8List> _deriveKekBytes({
+    required String password,
+    required List<int> salt,
+    required int iterations,
+  }) {
+    final saltBytes = Uint8List.fromList(salt);
+    return Isolate.run(
+      () => pbkdf2Sha256(
+        password: password,
+        salt: saltBytes,
+        iterations: iterations,
+        keyLength: 32,
+      ),
+    );
+  }
+
+  /// Wraps [dekBytes] with [masterPassword] at [iterations] and persists the
+  /// envelope atomically.
+  Future<void> _writeWrappedEnvelope({
+    required Uint8List dekBytes,
+    required String masterPassword,
+    required int iterations,
+  }) async {
     final salt = enc.IV.fromSecureRandom(16).bytes;
     final iv = enc.IV.fromSecureRandom(16);
-    final kekBytes = pbkdf2Sha256(
+    final kekBytes = await _deriveKekBytes(
       password: masterPassword,
       salt: salt,
-      iterations: _pbkdf2Iterations,
-      keyLength: 32,
+      iterations: iterations,
     );
 
     final enc.Encrypted wrappedDek;
@@ -245,7 +284,7 @@ class NoteEncryptionService {
     final envelope = <String, Object>{
       'version': 1,
       'kdf': 'PBKDF2-HMAC-SHA256',
-      'iterations': _pbkdf2Iterations,
+      'iterations': iterations,
       'cipher': 'AES-256-GCM',
       'salt': base64Encode(salt),
       'iv': iv.base64,
@@ -258,44 +297,62 @@ class NoteEncryptionService {
         'Kasa anahtarı dosyası bu platformda oluşturulamadı.',
       );
     }
-    await file.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(envelope),
-      flush: true,
-    );
+    await _writeEnvelopeAtomically(file, envelope);
   }
 
-  /// Changes the master password after verifying [currentPassword] against the
-  /// existing `.vault_key.json` envelope.
-  Future<void> changeMasterPassword({
-    required String currentPassword,
-    required String newPassword,
-  }) async {
-    await unlockWithMasterPassword(currentPassword);
-    await setupMasterPassword(newPassword);
-  }
-
-  /// Unwraps the DEK from `.vault_key.json` using [masterPassword], persists it
-  /// to local secure storage, and caches it in memory.
+  /// Writes [envelope] to [file] through a temporary sibling and a rename, then
+  /// re-reads it to prove the result parses.
   ///
-  /// Throws [InvalidVaultPasswordException] if the password is wrong (GCM MAC
-  /// failure) or the envelope is malformed.
-  Future<String> unlockWithMasterPassword(String masterPassword) async {
-    final file = await _envelopeFile();
-    if (file == null || !file.existsSync()) {
-      throw const NoteDecryptionException(
-        'Kasa anahtar dosyası (.vault_key.json) bulunamadı.',
-      );
-    }
-
-    final Map<String, dynamic> data;
+  /// Mirrors the atomic-write discipline used for notes, because losing this
+  /// single file loses access to every encrypted note.
+  Future<void> _writeEnvelopeAtomically(
+    File file,
+    Map<String, Object> envelope,
+  ) async {
+    final contents = const JsonEncoder.withIndent('  ').convert(envelope);
+    final tmpFile = File(
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
     try {
-      data = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-    } catch (_) {
-      throw const InvalidVaultPasswordException(
-        'Kasa anahtar dosyası (.vault_key.json) bozuk.',
-      );
-    }
+      await tmpFile.writeAsString(contents, flush: true);
 
+      // Antivirus and indexers can briefly lock the target on Windows.
+      var attempts = 0;
+      while (true) {
+        try {
+          await tmpFile.rename(file.path);
+          break;
+        } on FileSystemException {
+          attempts++;
+          if (attempts >= 3) rethrow;
+          await Future.delayed(Duration(milliseconds: attempts * 30));
+        }
+      }
+
+      final written = await file.readAsString();
+      final decoded = jsonDecode(written);
+      if (decoded is! Map || decoded['ciphertext'] == null) {
+        throw const NoteDecryptionException(
+          'Kasa anahtar dosyası doğrulanamadı.',
+        );
+      }
+    } catch (_) {
+      if (await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
+  }
+
+  /// Unwraps the DEK stored in [data] with [masterPassword].
+  ///
+  /// The returned buffer is owned by the caller and must be zeroed after use.
+  Future<Uint8List> _unwrapDek(
+    Map<String, dynamic> data,
+    String masterPassword,
+  ) async {
     final saltB64 = data['salt'] as String?;
     final ivB64 = data['iv'] as String?;
     final ciphertextB64 = data['ciphertext'] as String?;
@@ -313,42 +370,148 @@ class NoteEncryptionService {
       );
     }
 
-    Uint8List? kekBytes;
-    Uint8List? unwrappedDek;
-    try {
-      final salt = base64Decode(saltB64);
-      final iv = enc.IV.fromBase64(ivB64);
-      kekBytes = pbkdf2Sha256(
-        password: masterPassword,
-        salt: salt,
-        iterations: iterations,
-        keyLength: 32,
-      );
+    final salt = base64Decode(saltB64);
+    final iv = enc.IV.fromBase64(ivB64);
+    final kekBytes = await _deriveKekBytes(
+      password: masterPassword,
+      salt: salt,
+      iterations: iterations,
+    );
 
+    try {
       final kekEncrypter = enc.Encrypter(
         enc.AES(enc.Key(kekBytes), mode: enc.AESMode.gcm),
       );
-      unwrappedDek = Uint8List.fromList(
+      final unwrapped = Uint8List.fromList(
         kekEncrypter.decryptBytes(
           enc.Encrypted.fromBase64(ciphertextB64),
           iv: iv,
         ),
       );
-
-      if (unwrappedDek.length != 32) {
+      if (unwrapped.length != 32) {
         throw const InvalidVaultPasswordException();
       }
+      return unwrapped;
+    } finally {
+      kekBytes.fillRange(0, kekBytes.length, 0);
+    }
+  }
 
+  /// Re-wraps the on-disk envelope when it was created with weaker KDF
+  /// parameters than this build uses, keeping the same DEK.
+  ///
+  /// This is the transparent migration for envelopes written with the former
+  /// 120,000-iteration default: the user only types the password they already
+  /// know, no note is re-encrypted, and the new envelope gets a fresh salt and
+  /// the current iteration count.
+  ///
+  /// [knownDekBytes] lets callers that already unwrapped the DEK skip a second,
+  /// expensive derivation. The buffer is never modified or zeroed here; the
+  /// caller keeps ownership.
+  ///
+  /// Returns `true` when the envelope was upgraded. Any failure is reported as
+  /// `false`, because an opportunistic upgrade must never turn a successful
+  /// unlock into an error.
+  Future<bool> rewrapEnvelopeIfOutdated(
+    String masterPassword, {
+    Uint8List? knownDekBytes,
+  }) async {
+    final file = await _envelopeFile();
+    if (file == null || !file.existsSync()) return false;
+
+    Uint8List? generatedDek;
+    try {
+      final data =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final iterations = data['iterations'] as int? ?? defaultPbkdf2Iterations;
+      if (iterations >= _pbkdf2Iterations) return false;
+
+      final dekBytes =
+          knownDekBytes ?? (generatedDek = await _unwrapDek(data, masterPassword));
+
+      await _writeWrappedEnvelope(
+        dekBytes: dekBytes,
+        masterPassword: masterPassword,
+        iterations: _pbkdf2Iterations,
+      );
+      debugPrint(
+        'Vault envelope re-wrapped: $iterations -> $_pbkdf2Iterations '
+        'PBKDF2 iterations.',
+      );
+      return true;
+    } catch (e) {
+      debugPrint('Vault envelope upgrade skipped: $e');
+      return false;
+    } finally {
+      generatedDek?.fillRange(0, generatedDek.length, 0);
+    }
+  }
+
+  /// Changes the master password after verifying [currentPassword] against the
+  /// existing `.vault_key.json` envelope.
+  Future<void> changeMasterPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    // The envelope is replaced right below, so the transparent upgrade would
+    // only cost an extra PBKDF2 run here.
+    await unlockWithMasterPassword(
+      currentPassword,
+      upgradeEnvelope: false,
+    );
+    await setupMasterPassword(newPassword);
+  }
+
+  /// Unwraps the DEK from `.vault_key.json` using [masterPassword], persists it
+  /// to local secure storage, and caches it in memory.
+  ///
+  /// On success the envelope is re-wrapped transparently if it was created with
+  /// weaker KDF parameters (see [rewrapEnvelopeIfOutdated]); that upgrade never
+  /// fails the unlock. Set [upgradeEnvelope] to `false` when the caller is about
+  /// to replace the envelope anyway, e.g. [changeMasterPassword].
+  ///
+  /// Throws [InvalidVaultPasswordException] if the password is wrong (GCM MAC
+  /// failure) or the envelope is malformed.
+  Future<String> unlockWithMasterPassword(
+    String masterPassword, {
+    bool upgradeEnvelope = true,
+  }) async {
+    final file = await _envelopeFile();
+    if (file == null || !file.existsSync()) {
+      throw const NoteDecryptionException(
+        'Kasa anahtar dosyası (.vault_key.json) bulunamadı.',
+      );
+    }
+
+    final Map<String, dynamic> data;
+    try {
+      data = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    } catch (_) {
+      throw const InvalidVaultPasswordException(
+        'Kasa anahtar dosyası (.vault_key.json) bozuk.',
+      );
+    }
+
+    Uint8List? unwrappedDek;
+    try {
+      unwrappedDek = await _unwrapDek(data, masterPassword);
       final dekBase64 = base64Encode(unwrappedDek);
       await _keyWriter(_keyName, dekBase64);
       _setCachedDekBytes(unwrappedDek);
+
+      // Opportunistic, best-effort migration of a legacy envelope.
+      if (upgradeEnvelope) {
+        await rewrapEnvelopeIfOutdated(
+          masterPassword,
+          knownDekBytes: unwrappedDek,
+        );
+      }
       return dekBase64;
     } on InvalidVaultPasswordException {
       rethrow;
     } catch (_) {
       throw const InvalidVaultPasswordException();
     } finally {
-      kekBytes?.fillRange(0, kekBytes.length, 0);
       unwrappedDek?.fillRange(0, unwrappedDek.length, 0);
     }
   }
@@ -358,7 +521,8 @@ class NoteEncryptionService {
   ///
   /// This allows using the master password as an authentication fallback for
   /// app lock without inadvertently unlocking all encrypted notes in the
-  /// editor session.
+  /// editor session. A verified password still triggers the transparent
+  /// envelope upgrade, since that is the moment the KDF input is available.
   ///
   /// Returns `true` if the password is valid, `false` otherwise.
   Future<bool> verifyMasterPassword(String masterPassword) async {
@@ -376,45 +540,17 @@ class NoteEncryptionService {
       return false;
     }
 
-    final saltB64 = data['salt'] as String?;
-    final ivB64 = data['iv'] as String?;
-    final ciphertextB64 = data['ciphertext'] as String?;
-    final iterations = data['iterations'] as int? ?? defaultPbkdf2Iterations;
-
-    if (saltB64 == null || ivB64 == null || ciphertextB64 == null) {
-      return false;
-    }
-    if (iterations < minPbkdf2Iterations || iterations > maxPbkdf2Iterations) {
-      return false;
-    }
-
-    Uint8List? kekBytes;
     Uint8List? unwrappedDek;
     try {
-      final salt = base64Decode(saltB64);
-      final iv = enc.IV.fromBase64(ivB64);
-      kekBytes = pbkdf2Sha256(
-        password: masterPassword,
-        salt: salt,
-        iterations: iterations,
-        keyLength: 32,
+      unwrappedDek = await _unwrapDek(data, masterPassword);
+      await rewrapEnvelopeIfOutdated(
+        masterPassword,
+        knownDekBytes: unwrappedDek,
       );
-
-      final kekEncrypter = enc.Encrypter(
-        enc.AES(enc.Key(kekBytes), mode: enc.AESMode.gcm),
-      );
-      unwrappedDek = Uint8List.fromList(
-        kekEncrypter.decryptBytes(
-          enc.Encrypted.fromBase64(ciphertextB64),
-          iv: iv,
-        ),
-      );
-
-      return unwrappedDek.length == 32;
+      return true;
     } catch (_) {
       return false;
     } finally {
-      kekBytes?.fillRange(0, kekBytes.length, 0);
       unwrappedDek?.fillRange(0, unwrappedDek.length, 0);
     }
   }

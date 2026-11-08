@@ -5,7 +5,7 @@
 
 * **Depolama Mimarisi**: `<Belgelerim>/GumusNot/notes/` altında YAML Frontmatter + Markdown (`.md`) dosyaları (`MarkdownNoteRepository`, `NoteMarkdownCodec`).
 * **Bağlantılı Notlar (Zettelkasten)**: `[[WikiLink]]` çift yönlü bağlantılar, geri bağlantılar (`BacklinkService`), Hayalet Düğümler (`Ghost Nodes`) ve `Isolate` + `Quadtree` tabanlı 60 FPS Bilgi Grafiği.
-* **Gizli Kasa (Vault)**: RFC 8018 `PBKDF2-HMAC-SHA256` (120.000 iterasyon) + `AES-256-GCM` zarf şifreleme (`NoteEncryptionService`, `.vault_key.json`).
+* **Gizli Kasa (Vault)**: RFC 8018 `PBKDF2-HMAC-SHA256` (600.000 iterasyon) + `AES-256-GCM` zarf şifreleme (`NoteEncryptionService`, `.vault_key.json`).
 * **Sürüm Kontrolü ve Yedekleme**: Yerel Git otomatik commit ve diff görüntüleme (`GitSyncService`), Google Drive `appDataFolder` üzerinde `AES-256-GCM` (`GNCB\x02`) şifreli bulut senkronizasyonu (`CloudSyncService`) ve `.zip` arşivleme.
 * **Yapay Zekâ Asistanı**: Google Gemini ve OpenAI uyumlu (Ollama, LM Studio, DeepSeek, Groq) sağlayıcılarla RAG sohbet, özetleme, aksiyon çıkarımı ve 64-bit Charikar SimHash önbellekleme (`AiCacheService`).
 
@@ -20,7 +20,7 @@
 
 ### B. Endüstri Standardı Zarf Şifreleme (Envelope Encryption)
 * **Önceki Durum**: Eski şifreleme yapısında anahtar türetimi ve kurtarma doğrulamasında deterministik olmayan zaman damgası hataları mevcuttu.
-* **Güncel Mimari**: `NoteEncryptionService` ile 256-bit rastgele DEK üretilmekte, kullanıcı parolasından `PBKDF2-HMAC-SHA256` (120.000 iterasyon) ile türetilen KEK kullanılarak `AES-256-GCM` ile `.vault_key.json` içinde sarılmaktadır. Kasa kilitliyken yapılan not güncellemelerinde diskteki şifreli metnin (`enc:v1:...`) üzerine kilit yer tutucusunun yazılmasını önleyen koruma mevcuttur.
+* **Güncel Mimari**: `NoteEncryptionService` ile 256-bit rastgele DEK üretilmekte, kullanıcı parolasından `PBKDF2-HMAC-SHA256` (600.000 iterasyon) ile türetilen KEK kullanılarak `AES-256-GCM` ile `.vault_key.json` içinde sarılmaktadır. Kasa kilitliyken yapılan not güncellemelerinde diskteki şifreli metnin (`enc:v1:...`) üzerine kilit yer tutucusunun yazılmasını önleyen koruma mevcuttur. 120.000 iterasyonlu eski zarflar, parola ilk kez girildiğinde atomik yazmayla ve taze bir tuzla 600.000 iterasyona şeffaf biçimde yükseltilir; DEK değişmediği için hiçbir not yeniden şifrelenmez.
 
 ### C. Performans ve Eşzamanlılık (Concurrency) Optimizasyonları
 * **Fizik Motoru ve TF-IDF Isolate Ayrımı**: Grafik fizik simülasyonu (`GraphPhysicsIsolate`) ve TF-IDF Kosinüs Benzerliği hesaplamaları (`CrossReferenceTracker`) arka plan `Isolate`'larına taşınarak ana UI thread'inde takılmalar önlendi.

@@ -102,7 +102,13 @@ class MarkdownBackupUtils {
   static const int saltLength = 16;
   static const int ivLength = 16;
   static const int v2HeaderTotalLength = 5 + 4 + saltLength + ivLength; // 41 bytes
-  static const int defaultPbkdf2Iterations = 120000;
+  /// KDF strength for new archives; kept identical to the vault envelope so a
+  /// single constant governs the app's password hardening.
+  ///
+  /// The count travels inside every v2 payload, so raising it never makes an
+  /// older archive unreadable.
+  static const int defaultPbkdf2Iterations =
+      NoteEncryptionService.defaultPbkdf2Iterations;
 
   /// Password-protected vault envelope that wraps the Data Encryption Key.
   static const String vaultKeyEnvelopeFileName = '.vault_key.json';

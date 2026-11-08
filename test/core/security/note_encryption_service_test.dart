@@ -304,4 +304,109 @@ void main() {
       expect(await service.verifyMasterPassword('   '), isFalse);
     });
   });
+
+  group('Transparent envelope upgrade (PBKDF2 hardening)', () {
+    const password = 'KasaParolasi!2026';
+
+    NoteEncryptionService serviceFor({
+      required Map<String, String> storage,
+      required int iterations,
+    }) {
+      return NoteEncryptionService(
+        keyReader: (k) async => storage[k],
+        keyWriter: (k, v) async => storage[k] = v,
+        keyDeleter: (k) async => storage.remove(k),
+        vaultDirResolver: () async => tempVaultDir,
+        pbkdf2Iterations: iterations,
+      );
+    }
+
+    File envelopeFile() => File(p.join(tempVaultDir.path, '.vault_key.json'));
+
+    Map<String, dynamic> envelopeJson() =>
+        jsonDecode(envelopeFile().readAsStringSync()) as Map<String, dynamic>;
+
+    test('new envelopes use the hardened 600,000-iteration default', () {
+      expect(NoteEncryptionService.defaultPbkdf2Iterations, 600000);
+      expect(
+        NoteEncryptionService.defaultPbkdf2Iterations,
+        greaterThanOrEqualTo(600000),
+      );
+    });
+
+    test('unlock re-wraps a legacy envelope with the current iteration count',
+        () async {
+      final legacy = serviceFor(storage: <String, String>{}, iterations: 1000);
+      await legacy.setupMasterPassword(password);
+      final payload = await legacy.encrypt('Eski zarf ile şifrelenmiş not');
+      expect(envelopeJson()['iterations'], 1000);
+      final legacySalt = envelopeJson()['salt'];
+
+      final upgraded = serviceFor(storage: <String, String>{}, iterations: 4000);
+      await upgraded.unlockWithMasterPassword(password);
+
+      expect(envelopeJson()['iterations'], 4000);
+      // A fresh salt must be generated; re-wrapping is not a re-serialisation.
+      expect(envelopeJson()['salt'], isNot(legacySalt));
+      expect(
+        await upgraded.decrypt(payload),
+        'Eski zarf ile şifrelenmiş not',
+        reason: 'the DEK must not change during the transparent upgrade',
+      );
+
+      // The upgraded envelope is readable with the same password elsewhere.
+      final fresh = serviceFor(storage: <String, String>{}, iterations: 4000);
+      await fresh.unlockWithMasterPassword(password);
+      expect(await fresh.decrypt(payload), 'Eski zarf ile şifrelenmiş not');
+    });
+
+    test('re-wrap never lowers an envelope that is already stronger', () async {
+      final strong = serviceFor(storage: <String, String>{}, iterations: 4000);
+      await strong.setupMasterPassword(password);
+
+      final weakerTarget = serviceFor(
+        storage: <String, String>{},
+        iterations: 1000,
+      );
+
+      expect(await weakerTarget.rewrapEnvelopeIfOutdated(password), isFalse);
+      expect(envelopeJson()['iterations'], 4000);
+    });
+
+    test('a rejected password never rewrites the envelope', () async {
+      final legacy = serviceFor(storage: <String, String>{}, iterations: 1000);
+      await legacy.setupMasterPassword(password);
+      final before = envelopeFile().readAsStringSync();
+
+      final upgraded = serviceFor(storage: <String, String>{}, iterations: 4000);
+      await expectLater(
+        () => upgraded.unlockWithMasterPassword('YanlisParola'),
+        throwsA(isA<InvalidVaultPasswordException>()),
+      );
+
+      expect(envelopeFile().readAsStringSync(), before);
+    });
+
+    test('verifyMasterPassword upgrades the envelope without caching the DEK',
+        () async {
+      final legacy = serviceFor(storage: <String, String>{}, iterations: 1000);
+      await legacy.setupMasterPassword(password);
+
+      final verifier = serviceFor(
+        storage: <String, String>{},
+        iterations: 4000,
+      );
+      expect(await verifier.verifyMasterPassword(password), isTrue);
+
+      expect(envelopeJson()['iterations'], 4000);
+      expect(verifier.isUnlockedInMemory, isFalse);
+      expect(verifier.debugCachedDekBuffer, isNull);
+    });
+
+    test('re-wrap is a no-op when no envelope exists', () async {
+      final service = serviceFor(storage: <String, String>{}, iterations: 4000);
+
+      expect(await service.rewrapEnvelopeIfOutdated(password), isFalse);
+    });
+  });
 }

@@ -19,7 +19,7 @@ GümüşNot, **Zettelkasten** metodolojisinden ilham alan, **yerel öncelikli (*
 * **TF-IDF Çapraz Referans Önerileri (`CrossReferenceTracker`)**: Açık olan not ile diğer notlar arasındaki içerik benzerliğini **TF-IDF + Kosinüs Benzerliği** ile arka plan `Isolate`'ında hesaplayarak ilgili notları önerir.
 
 ### 3. Zarf Şifreleme (Envelope Encryption) ve Güvenlik
-* **Gizli Kasa (`NoteEncryptionService`)**: Hassas notlar RFC 8018 **`PBKDF2-HMAC-SHA256` (120.000 iterasyon)** ile türetilen Anahtar Şifreleme Anahtarı (KEK) ve **`AES-256-GCM`** ile korunan 256-bit Veri Şifreleme Anahtarı (DEK) mimarisiyle (`.vault_key.json`) şifrelenir.
+* **Gizli Kasa (`NoteEncryptionService`)**: Hassas notlar RFC 8018 **`PBKDF2-HMAC-SHA256` (600.000 iterasyon, OWASP 2023 önerisi)** ile türetilen Anahtar Şifreleme Anahtarı (KEK) ve **`AES-256-GCM`** ile korunan 256-bit Veri Şifreleme Anahtarı (DEK) mimarisiyle (`.vault_key.json`) şifrelenir. Eski sürümlerle oluşturulmuş zarflar, parola bir sonraki girişte **şeffaf biçimde** güncel iterasyon sayısıyla yeniden sarılır.
 * **Biyometrik Uygulama Kilidi (`BiometricService`)**: Parmak izi, FaceID veya Windows Hello ile uygulama giriş koruması.
 * **Şifreli Google Drive Bulut Yedekleme (`CloudSyncService`)**: Notlar istemci tarafında `AES-256-GCM` (`GNCB\x02` ikili zarf formatı) ile şifrelenerek Google Drive `appDataFolder` alanına yedeklenir.
 

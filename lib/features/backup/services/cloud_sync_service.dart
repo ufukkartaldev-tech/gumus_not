@@ -32,7 +32,8 @@ class GoogleAuthClient extends http.BaseClient {
 ///
 /// ### Binary Payload Format v2 (`GNCB\x02`):
 /// - Bytes `0..4`: Magic header `[0x47, 0x4E, 0x43, 0x42, 0x02]` (`"GNCB\x02"`)
-/// - Bytes `5..8`: Big-endian `uint32` PBKDF2 iteration count (default `120,000`)
+/// - Bytes `5..8`: Big-endian `uint32` PBKDF2 iteration count (600,000 for new
+///   backups; the value travels with each payload so older archives still open)
 /// - Bytes `9..24`: 16-byte cryptographically random PBKDF2 salt
 /// - Bytes `25..40`: 16-byte cryptographically random AES-GCM IV (nonce)
 /// - Bytes `41..N`: AES-256-GCM ciphertext + 128-bit authentication tag (MAC)

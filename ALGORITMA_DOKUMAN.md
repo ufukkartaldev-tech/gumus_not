@@ -33,7 +33,7 @@ Gizli Kasa (*Vault*) içindeki notlar endüstri standardı **Zarf Şifreleme** m
 
 1. **Veri Şifreleme Anahtarı (DEK):** `Random.secure()` ile üretilen kriptografik olarak rastgele 256-bit (32-byte) anahtardır. Aktif oturumda işletim sistemi güvenli anahtarlığında (`FlutterSecureStorage`) tutulur.
 2. **Anahtar Şifreleme Anahtarı (KEK) — `PBKDF2-HMAC-SHA256`:**
-   Kullanıcının belirlediği Ana Paroladan (*Master Password*), RFC 8018 uyumlu `PBKDF2-HMAC-SHA256` algoritması (**120.000 iterasyon**, 128-bit rastgele tuz/salt) ile 256-bit KEK türetilir. Sabit zamanlı karşılaştırma (*constant-time comparison*) uygulanır.
+   Kullanıcının belirlediği Ana Paroladan (*Master Password*), RFC 8018 uyumlu `PBKDF2-HMAC-SHA256` algoritması (**600.000 iterasyon**, 128-bit rastgele tuz/salt) ile 256-bit KEK türetilir. Sabit zamanlı karşılaştırma (*constant-time comparison*) uygulanır. Türetim, ~1,5 saniyelik saf CPU maliyeti UI'ı kilitlemesin diye arka plan `Isolate`'ında çalıştırılır. Eski sürümlerin 120.000 iterasyonlu zarfları, parola ilk kez girildiğinde taze tuz ve güncel iterasyon sayısıyla **şeffaf biçimde yeniden sarılır** (*transparent re-wrap*); DEK değişmediği için notların yeniden şifrelenmesi gerekmez.
 3. **Anahtar Sarma (`.vault_key.json`):**
    DEK, KEK kullanılarak **`AES-256-GCM`** (96-bit IV + 128-bit kimlik doğrulama etiketi) ile şifrelenir ve `<Belgelerim>/GumusNot/notes/.vault_key.json` dosyasına yazılır. Parola değiştirildiğinde not dosyaları yeniden şifrelenmez; yalnızca `.vault_key.json` içindeki DEK zarfı yeniden sarılır.
 4. **Not Yükü Şifrelemesi (`enc:v1`):**
