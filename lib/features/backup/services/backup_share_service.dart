@@ -91,19 +91,26 @@ class BackupShareService {
   }
 
   /// Imports and restores an encrypted backup (.enc) with automatic safety rollback.
+  ///
+  /// Legacy v1 archives are never restored implicitly. Without [allowLegacyV1]
+  /// the call returns `legacyV1: true` together with the picked [path] and a
+  /// message, so the caller can ask for consent and retry without reopening the
+  /// file picker. See [MarkdownBackupUtils.legacyV1RetirementDate] for the day
+  /// the format stops working altogether.
   Future<Map<String, dynamic>> importEncryptedBackup(
     BuildContext context, {
     required String password,
     String? preSelectedPath,
     Directory? root,
     bool replaceExisting = false,
+    bool allowLegacyV1 = false,
   }) async {
+    String? filePath = preSelectedPath;
     try {
       if (kIsWeb) {
         return {'success': false, 'message': 'Web platformu desteklenmiyor.'};
       }
 
-      String? filePath = preSelectedPath;
       if (filePath == null) {
         final result = await FilePicker.platform.pickFiles(
           dialogTitle: 'Şifreli GümüşNot Yedeğini Seçin (.enc)',
@@ -128,12 +135,21 @@ class BackupShareService {
         password,
         root: root,
         replaceExisting: replaceExisting,
+        allowLegacyV1: allowLegacyV1,
       );
 
       return {
         'success': true,
         'count': restoredCount,
         'message': 'Şifreli yedek başarıyla geri yüklendi ($restoredCount dosya).',
+      };
+    } on LegacyBackupFormatException catch (e) {
+      return {
+        'success': false,
+        'legacyV1': true,
+        'legacyV1ConsentRequired': e.consentRequired,
+        'path': filePath,
+        'message': e.message,
       };
     } on InvalidBackupPasswordException catch (e) {
       return {'success': false, 'message': e.message};

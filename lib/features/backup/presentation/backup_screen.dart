@@ -84,11 +84,33 @@ class _BackupScreenState extends State<BackupScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final result = await _backupService.importEncryptedBackup(
+      var result = await _backupService.importEncryptedBackup(
         context,
         password: password,
         replaceExisting: replaceExisting,
       );
+
+      // Legacy v1 archives need an explicit downgrade confirmation before any
+      // file is touched. The service hands back the already picked path so the
+      // user does not have to select the file twice.
+      if (result['legacyV1'] == true) {
+        final allow = await _showLegacyV1Dialog(
+          message: result['message'] as String?,
+          consentRequired: result['legacyV1ConsentRequired'] != false,
+        );
+        if (!allow || !mounted) {
+          if (mounted) setState(() => _isLoading = false);
+          return;
+        }
+        result = await _backupService.importEncryptedBackup(
+          context,
+          password: password,
+          replaceExisting: replaceExisting,
+          allowLegacyV1: true,
+          preSelectedPath: result['path'] as String?,
+        );
+      }
+
       if (result['success'] == true) {
         await _loadNoteCount();
         _showSuccessMessage(result['message'] ?? 'Geri yükleme tamamlandı.');
@@ -184,7 +206,23 @@ class _BackupScreenState extends State<BackupScreen> {
 
     setState(() => _cloudBusy = true);
     try {
-      final result = await _cloudSyncService.restoreFromDrive(password);
+      var result = await _cloudSyncService.restoreFromDrive(password);
+
+      if (result['legacyV1'] == true) {
+        final allow = await _showLegacyV1Dialog(
+          message: result['message'] as String?,
+          consentRequired: result['legacyV1ConsentRequired'] != false,
+        );
+        if (!allow) {
+          if (mounted) setState(() => _cloudBusy = false);
+          return;
+        }
+        result = await _cloudSyncService.restoreFromDrive(
+          password,
+          allowLegacyV1: true,
+        );
+      }
+
       if (result['success'] == true) {
         await _loadNoteCount();
         _showSuccessMessage(result['message']);
@@ -441,6 +479,66 @@ class _BackupScreenState extends State<BackupScreen> {
         ],
       ),
     ) ?? false;
+  }
+
+  /// Confirms restoring a legacy (v1) archive.
+  ///
+  /// v1 backups carry neither password verification nor integrity protection,
+  /// so the downgrade is never silent: the user sees what is lost and must opt
+  /// in. When the format is already retired nothing is restorable, so the
+  /// message is reported and the dialog is skipped.
+  Future<bool> _showLegacyV1Dialog({
+    String? message,
+    bool consentRequired = true,
+  }) async {
+    if (!consentRequired) {
+      if (message != null) {
+        _showErrorMessage(message);
+      }
+      return false;
+    }
+
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                SizedBox(width: 8),
+                Expanded(child: Text('Eski Sürüm (v1) Yedeği')),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message ?? 'Bu yedek eski (v1) biçimde oluşturulmuş.'),
+                const SizedBox(height: 8),
+                const Text(
+                  'v1 yedekleri parola doğrulaması ve bütünlük denetimi '
+                  'içermez; dosya değiştirilmiş olabilir. Yalnızca yedeğe '
+                  'güveniyorsanız devam edin.',
+                  style: TextStyle(color: Colors.orange, fontSize: 12),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Vazgeç'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+                child: const Text('Yine de Geri Yükle'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   void _showSuccessMessage(String message) {

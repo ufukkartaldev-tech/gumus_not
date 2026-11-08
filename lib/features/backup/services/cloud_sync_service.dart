@@ -38,9 +38,12 @@ class GoogleAuthClient extends http.BaseClient {
 /// - Bytes `41..N`: AES-256-GCM ciphertext + 128-bit authentication tag (MAC)
 ///
 /// ### Legacy Compatibility (v1):
-/// Payloads without the `GNCB\x02` header fall back to the legacy v1 format
-/// (`[16-byte IV][AES-256-SIC ciphertext]` keyed by single-pass `SHA-256(password)`)
-/// so existing user backups on Google Drive remain restorable.
+/// Payloads without the `GNCB\x02` header are treated as legacy v1
+/// (`[16-byte IV][AES-256-SIC ciphertext]` keyed by single-pass
+/// `SHA-256(password)`). Because that format has no password verification and no
+/// integrity protection, a v1 restore is never implicit: the caller must pass
+/// `allowLegacyV1: true` after the user confirms the downgrade, and the format
+/// is retired entirely on [MarkdownBackupUtils.legacyV1RetirementDate].
 class CloudSyncService {
   static const String _backupFileName = 'gumusnot_secure_backup.enc';
   static const int _ivLength = 16;
@@ -72,11 +75,21 @@ class CloudSyncService {
   }
 
   /// Decrypts [payloadBytes] produced by [encryptBackupPayload] (v2 AES-256-GCM
-  /// + PBKDF2-HMAC-SHA256), or transparently falls back to legacy v1 decryption
-  /// if the payload does not start with the v2 magic header.
+  /// + PBKDF2-HMAC-SHA256), or a legacy v1 payload when the caller explicitly
+  /// allows the downgrade.
   @visibleForTesting
-  List<int> decryptBackupPayload(List<int> payloadBytes, String password) {
-    return MarkdownBackupUtils.decryptBackupPayload(payloadBytes, password);
+  List<int> decryptBackupPayload(
+    List<int> payloadBytes,
+    String password, {
+    bool allowLegacyV1 = false,
+    DateTime? now,
+  }) {
+    return MarkdownBackupUtils.decryptBackupPayload(
+      payloadBytes,
+      password,
+      allowLegacyV1: allowLegacyV1,
+      now: now,
+    );
   }
 
   /// Helper for testing legacy v1 payload creation.
@@ -160,8 +173,17 @@ class CloudSyncService {
     }
   }
 
-  /// Drive'dan şifreli yedeği indirir, parolayı çözer (v2 GCM veya v1 Legacy) ve geri yükler
-  Future<Map<String, dynamic>> restoreFromDrive(String password) async {
+  /// Drive'dan şifreli yedeği indirir, parolayı çözer (v2 GCM) ve geri yükler.
+  ///
+  /// Eski (v1) biçimde bir yedek bulunursa geri yükleme başlatılmaz; sonuç
+  /// `legacyV1: true` ile döner ve çağıran katman kullanıcıdan açık onay
+  /// aldıktan sonra [allowLegacyV1] ile tekrar çağırır. v1 desteği
+  /// [MarkdownBackupUtils.legacyV1RetirementDate] tarihinden sonra tamamen
+  /// kapanır.
+  Future<Map<String, dynamic>> restoreFromDrive(
+    String password, {
+    bool allowLegacyV1 = false,
+  }) async {
     if (kIsWeb) return {'success': false, 'message': 'Web sürümü desteklenmiyor.'};
 
     GoogleAuthClient? authClient;
@@ -198,10 +220,22 @@ class CloudSyncService {
         return {'success': false, 'message': 'Yedek dosyası bozuk.'};
       }
 
-      // 3. Şifreyi Çöz (v2 AES-256-GCM + PBKDF2 veya v1 Legacy fallback)
+      // 3. Şifreyi Çöz (v2 AES-256-GCM + PBKDF2; v1 yalnızca açık onayla)
       List<int> decryptedZipBytes;
       try {
-        decryptedZipBytes = decryptBackupPayload(bytes, password);
+        decryptedZipBytes = decryptBackupPayload(
+          bytes,
+          password,
+          allowLegacyV1: allowLegacyV1,
+        );
+      } on LegacyBackupFormatException catch (e) {
+        // No file was touched: the gate runs before decryption and restore.
+        return {
+          'success': false,
+          'legacyV1': true,
+          'legacyV1ConsentRequired': e.consentRequired,
+          'message': e.message,
+        };
       } on FormatException catch (e) {
         return {'success': false, 'message': e.message};
       } catch (e) {

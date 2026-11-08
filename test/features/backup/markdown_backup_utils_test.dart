@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:connected_notebook/features/backup/services/cloud_sync_service.dart';
 import 'package:connected_notebook/features/backup/services/markdown_backup_utils.dart';
 
 void main() {
@@ -361,6 +362,116 @@ void main() {
         'Orijinal not',
       );
       expect(File('${restoreDir.path}/notes/a.md').existsSync(), isFalse);
+    });
+  });
+
+  group('Legacy v1 backup consent gate', () {
+    const legacyPassword = 'EskiParola1!';
+    final plainZip = utf8.encode('legacy zip payload');
+
+    late List<int> legacyPayload;
+
+    setUp(() {
+      legacyPayload = CloudSyncService.createLegacyV1PayloadForTest(
+        plainZip,
+        legacyPassword,
+      );
+    });
+
+    test('isLegacyV1Payload distinguishes v1 from v2 payloads', () {
+      expect(MarkdownBackupUtils.isLegacyV1Payload(legacyPayload), isTrue);
+
+      final v2Payload = MarkdownBackupUtils.encryptBackupPayload(
+        plainZip,
+        'YeniParola1!',
+        pbkdf2Iterations: 2000,
+      );
+      expect(MarkdownBackupUtils.isLegacyV1Payload(v2Payload), isFalse);
+    });
+
+    test('v1 payload is rejected without explicit consent', () {
+      expect(
+        () => MarkdownBackupUtils.decryptBackupPayload(
+          legacyPayload,
+          legacyPassword,
+        ),
+        throwsA(
+          isA<LegacyBackupFormatException>()
+              .having((e) => e.consentRequired, 'consentRequired', isTrue),
+        ),
+      );
+    });
+
+    test('v1 payload decrypts once consent is given', () {
+      final decrypted = MarkdownBackupUtils.decryptBackupPayload(
+        legacyPayload,
+        legacyPassword,
+        allowLegacyV1: true,
+      );
+
+      expect(decrypted, equals(plainZip));
+    });
+
+    test('v1 payload stays refused after the retirement date', () {
+      final afterRetirement =
+          MarkdownBackupUtils.legacyV1RetirementDate.add(const Duration(days: 1));
+
+      expect(
+        () => MarkdownBackupUtils.decryptBackupPayload(
+          legacyPayload,
+          legacyPassword,
+          allowLegacyV1: true,
+          now: afterRetirement,
+        ),
+        throwsA(
+          isA<LegacyBackupFormatException>()
+              .having((e) => e.consentRequired, 'consentRequired', isFalse),
+        ),
+      );
+    });
+
+    test('consent-gated restore leaves the workspace untouched when refused',
+        () async {
+      Directory('${restoreDir.path}/notes').createSync(recursive: true);
+      final existing = File('${restoreDir.path}/notes/mevcut.md')
+        ..writeAsStringSync('Dokunulmamali');
+
+      await expectLater(
+        MarkdownBackupUtils.restoreEncryptedBackup(
+          legacyPayload,
+          legacyPassword,
+          root: restoreDir,
+          replaceExisting: true,
+        ),
+        throwsA(isA<LegacyBackupFormatException>()),
+      );
+
+      expect(existing.existsSync(), isTrue);
+      expect(existing.readAsStringSync(), 'Dokunulmamali');
+    });
+
+    test('v1 archive restores end to end after consent', () async {
+      final archive = Archive()
+        ..addFile(ArchiveFile('notes/v1not.md', 4, utf8.encode('v1nt')));
+      final legacyZip = ZipEncoder().encode(archive)!;
+      final payload = CloudSyncService.createLegacyV1PayloadForTest(
+        legacyZip,
+        legacyPassword,
+      );
+
+      final count = await MarkdownBackupUtils.restoreEncryptedBackup(
+        payload,
+        legacyPassword,
+        root: restoreDir,
+        replaceExisting: true,
+        allowLegacyV1: true,
+      );
+
+      expect(count, 1);
+      expect(
+        File('${restoreDir.path}/notes/v1not.md').readAsStringSync(),
+        'v1nt',
+      );
     });
   });
 

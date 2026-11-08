@@ -39,9 +39,62 @@ class EmptyBackupException implements Exception {
   String toString() => message;
 }
 
+/// Thrown when a backup uses the legacy v1 format.
+///
+/// v1 derives its key with a single unsalted `SHA-256(password)` pass and
+/// encrypts with AES-CTR, so a v1 file carries neither password verification
+/// nor integrity protection. Restoring one is a deliberate downgrade, which is
+/// why it needs explicit consent until the format is retired for good.
+class LegacyBackupFormatException implements Exception {
+  const LegacyBackupFormatException({
+    required this.message,
+    this.consentRequired = true,
+  });
+
+  /// The user must confirm the downgrade before this file can be restored.
+  factory LegacyBackupFormatException.consent(DateTime retirementDate) {
+    return LegacyBackupFormatException(
+      message: 'Bu yedek eski (v1) biçimde oluşturulmuş ve parola doğrulaması '
+          'ile bütünlük denetimi içermiyor. Geri yüklemek için açıkça onay '
+          'vermeniz gerekir. v1 biçimi '
+          '${formatRetirementDate(retirementDate)} tarihinden itibaren '
+          'desteklenmeyecek.',
+    );
+  }
+
+  /// The grace period is over; v1 files can no longer be restored.
+  factory LegacyBackupFormatException.retired(DateTime retirementDate) {
+    return LegacyBackupFormatException(
+      message: 'Eski (v1) yedek biçimi '
+          '${formatRetirementDate(retirementDate)} tarihinden itibaren '
+          'desteklenmiyor. Lütfen yedeği güncel sürümle yeniden oluşturun.',
+      consentRequired: false,
+    );
+  }
+
+  final String message;
+
+  /// `true` when consent could still make the restore possible.
+  final bool consentRequired;
+
+  /// Formats [date] as `dd.MM.yyyy` for user-facing Turkish messages.
+  static String formatRetirementDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    return '$day.$month.${date.year}';
+  }
+
+  @override
+  String toString() => message;
+}
+
 /// Zips, encrypts, and restores the `<documents>/GumusNot` markdown workspace
 /// (notes/ + templates/). Employs AES-256-GCM authenticated encryption, PBKDF2
 /// key derivation, path traversal defense, and automatic rollback on failure.
+///
+/// New archives always use the authenticated v2 format. Legacy v1 archives are
+/// readable only during a grace period and only after explicit user consent;
+/// see [legacyV1RetirementDate].
 class MarkdownBackupUtils {
   MarkdownBackupUtils._();
 
@@ -53,6 +106,25 @@ class MarkdownBackupUtils {
 
   /// Password-protected vault envelope that wraps the Data Encryption Key.
   static const String vaultKeyEnvelopeFileName = '.vault_key.json';
+
+  /// Date after which legacy v1 backups are refused outright.
+  ///
+  /// v1 is kept only as a grace period for archives created before the v2
+  /// format existed. Until this date a restore still works, but only after the
+  /// user explicitly confirms the downgrade; afterwards the format is retired
+  /// and v2 becomes mandatory.
+  static final DateTime legacyV1RetirementDate = DateTime.utc(2027, 3, 1);
+
+  /// Whether the v1 grace period has ended.
+  static bool get isLegacyV1Retired =>
+      !DateTime.now().toUtc().isBefore(legacyV1RetirementDate);
+
+  /// Returns true when [bytes] is a legacy v1 payload instead of a v2 one.
+  ///
+  /// Callers use this to ask for consent *before* attempting a restore, so a
+  /// refusal never touches the destination workspace.
+  static bool isLegacyV1Payload(List<int> bytes) =>
+      !_hasV2Header(bytes) && bytes.length > ivLength;
 
   /// Returns true when [relativePath] must be left out of the archive.
   static bool _isExcludedFromArchive(
@@ -133,13 +205,24 @@ class MarkdownBackupUtils {
     return builder.toBytes();
   }
 
-  /// Decrypts an encrypted backup payload (v2 AES-256-GCM or transparent legacy v1).
-  /// Throws [InvalidBackupPasswordException] if password or HMAC tag check fails.
+  /// Decrypts an encrypted backup payload.
+  ///
+  /// v2 (AES-256-GCM + PBKDF2-HMAC-SHA256) is the only format produced by the
+  /// current app and needs no consent. Legacy v1 payloads are accepted only
+  /// while the grace period lasts **and** when [allowLegacyV1] is `true`, which
+  /// callers set after the user confirms the downgrade; otherwise
+  /// [LegacyBackupFormatException] is thrown before anything is decrypted.
+  ///
+  /// [now] overrides the clock for tests that exercise the retirement date.
+  ///
+  /// Throws [InvalidBackupPasswordException] if password or MAC check fails.
   /// Throws [CorruptedBackupException] if the file format is malformed.
   static List<int> decryptBackupPayload(
     List<int> payloadBytes,
-    String password,
-  ) {
+    String password, {
+    bool allowLegacyV1 = false,
+    DateTime? now,
+  }) {
     if (password.isEmpty) {
       throw const InvalidBackupPasswordException('Yedekleme parolası boş olamaz.');
     }
@@ -186,10 +269,24 @@ class MarkdownBackupUtils {
       }
     }
 
-    // Legacy v1 fallback: [16-byte IV][AES-256 default SIC/CTR ciphertext]
+    // Legacy v1 fallback: [16-byte IV][AES-256 default SIC/CTR ciphertext].
+    // v1 predates the authenticated format, so it is gated: consent while the
+    // grace period lasts, and a hard refusal once the format is retired.
     if (payloadBytes.length <= ivLength) {
       throw const CorruptedBackupException('Yedek dosyası bozuk.');
     }
+
+    final clock = now?.toUtc() ?? DateTime.now().toUtc();
+    if (!clock.isBefore(legacyV1RetirementDate)) {
+      throw LegacyBackupFormatException.retired(legacyV1RetirementDate);
+    }
+    if (!allowLegacyV1) {
+      throw LegacyBackupFormatException.consent(legacyV1RetirementDate);
+    }
+    debugPrint(
+      'Legacy v1 backup restored with explicit consent. v1 support ends on '
+      '${LegacyBackupFormatException.formatRetirementDate(legacyV1RetirementDate)}.',
+    );
 
     try {
       final key = _generateLegacyV1Key(password);
@@ -428,13 +525,22 @@ class MarkdownBackupUtils {
 
   /// Restores workspace from an encrypted backup payload (.enc).
   /// Employs automatic safety snapshotting and rollback on failure.
+  ///
+  /// Legacy v1 payloads throw [LegacyBackupFormatException] unless
+  /// [allowLegacyV1] is set, so a downgrade restore can never start by
+  /// accident.
   static Future<int> restoreEncryptedBackup(
     List<int> encBytes,
     String password, {
     Directory? root,
     bool replaceExisting = false,
+    bool allowLegacyV1 = false,
   }) async {
-    final zipBytes = decryptBackupPayload(encBytes, password);
+    final zipBytes = decryptBackupPayload(
+      encBytes,
+      password,
+      allowLegacyV1: allowLegacyV1,
+    );
     final archive = ZipDecoder().decodeBytes(zipBytes);
     return restoreArchive(
       archive,
