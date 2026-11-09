@@ -1,4 +1,4 @@
-package com.example.connected_notebook
+package com.ufukkartal.gumusnot
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

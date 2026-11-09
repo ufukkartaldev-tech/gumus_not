@@ -5,10 +5,14 @@
 ; =====================================================================
 
 #define MyAppName "GümüşNot"
-#define MyAppVersion "1.0.2"
+; The version is injected by the release workflow from pubspec.yaml so the
+; installer, the executable metadata and the in-app terms can never disagree.
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.2"
+#endif
 #define MyAppPublisher "Ufuk Kartal"
 #define MyAppContact "ufuk.kartal.dev@gmail.com"
-#define MyAppExeName "connected_notebook.exe"
+#define MyAppExeName "GumusNot.exe"
 #define MyAppAssocName MyAppName + " Belgesi"
 #define MyAppAssocExt ".md"
 #define MyAppAssocKey StringChange(MyAppAssocName, " ", "") + MyAppAssocExt
@@ -30,6 +34,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 DefaultDirName={localappdata}\Programs\GumusNot
 DisableProgramGroupPage=yes
 DefaultGroupName={#MyAppName}
+UninstallDisplayIcon={app}\{#MyAppExeName}
 
 ; YASAL SÖZLEŞME VE LİSANS ENTEGRASYONU (Zorunlu Onay Kutucuğu)
 LicenseFile=..\SOZLESME.txt
@@ -51,8 +56,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; Derlenmiş Taşınabilir İkili Dosyalar ve Eklentiler
-Source: "..\GumusNot_Windows_1.0\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Build output of `flutter build windows --release` (reproducible in CI).
+Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; Yasal Metinler ve Belgeler
 Source: "..\SOZLESME.txt"; DestDir: "{app}"; Flags: ignoreversion
