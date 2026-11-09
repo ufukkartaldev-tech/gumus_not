@@ -59,22 +59,19 @@ class GraphBuilder {
     List<GraphEdge> edges,
     Offset center,
   ) {
-    final linkRegex = RegExp(r'\[\[(.*?)\]\]');
-    
+    // `Note.extractLinks()` understands both `[[Başlık]]` and
+    // `[[Başlık|Takma Ad]]`. A local regex used to keep the pipe, so an aliased
+    // link never matched its note and produced a phantom ghost node.
     for (final note in notes) {
       final sourceNode = nodeMap[note.id.toString()];
       if (sourceNode == null) continue;
-      
-      final matches = linkRegex.allMatches(note.content);
-      for (final match in matches) {
-        final targetTitle = match.group(1);
-        if (targetTitle == null || targetTitle.isEmpty) continue;
-        
+
+      for (final targetTitle in note.extractLinks()) {
         // Try to find target note
         final targetNote = notes.firstWhereOrNull(
           (n) => n.title.toLowerCase() == targetTitle.toLowerCase(),
         );
-        
+
         if (targetNote != null) {
           // Real connection
           _createRealConnection(
@@ -187,11 +184,11 @@ class GraphBuilder {
     
     final normalizedQuery = query.toLowerCase();
     
-    // Find nodes matching query
-    final matchingNodes = graph.nodes.where((node) {
-      return node.label.toLowerCase().contains(normalizedQuery) ||
-             (!node.isGhost && node.noteId != null);
-    }).toSet();
+    // Only labels decide whether a node matches. A previous clause also
+    // accepted every non-ghost node, which made the filter a no-op.
+    final matchingNodes = graph.nodes
+        .where((node) => node.label.toLowerCase().contains(normalizedQuery))
+        .toSet();
     
     // Find edges connected to matching nodes
     final matchingEdges = graph.edges.where((edge) {
@@ -199,7 +196,7 @@ class GraphBuilder {
              matchingNodes.contains(edge.target);
     }).toList();
     
-    // Add nodes from matching edges
+    // Keep the other endpoint of each matching edge so neighbours stay visible.
     for (final edge in matchingEdges) {
       matchingNodes.add(edge.source);
       matchingNodes.add(edge.target);

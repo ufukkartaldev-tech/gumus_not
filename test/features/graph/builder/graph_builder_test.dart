@@ -97,6 +97,49 @@ void main() {
       final filtered = builder.filterGraph(graph, 'Algo');
 
       expect(filtered.nodes.any((n) => n.label.contains('Algo')), isTrue);
+      // The unrelated, disconnected note must be filtered out.
+      expect(
+        filtered.nodes.any((n) => n.label == 'Yemek Tarifleri'),
+        isFalse,
+      );
+    });
+
+    test('filterGraph keeps the neighbours of a matching node', () {
+      final notes = [
+        createNote(id: 1, title: 'Merkez', content: '[[Komşu]] notuna bağlantı.'),
+        createNote(id: 2, title: 'Komşu', content: 'İçerik.'),
+        createNote(id: 3, title: 'Alakasız', content: 'Bağlantısız içerik.'),
+      ];
+
+      final graph = builder.buildFromNotes(notes, const Size(800, 600));
+      final filtered = builder.filterGraph(graph, 'Merkez');
+
+      final labels = filtered.nodes.map((n) => n.label).toSet();
+      expect(labels, containsAll(<String>['Merkez', 'Komşu']));
+      expect(labels, isNot(contains('Alakasız')));
+      expect(filtered.edges.length, 1);
+    });
+
+    test('aliased wikilinks connect to the real note instead of a ghost node', () {
+      final notes = [
+        createNote(
+          id: 1,
+          title: 'Kaynak',
+          content: 'Detaylar [[Hedef Not|hedefte]] anlatılıyor.',
+        ),
+        createNote(id: 2, title: 'Hedef Not', content: 'Hedefin içeriği.'),
+      ];
+
+      final graph = builder.buildFromNotes(notes, const Size(800, 600));
+
+      expect(graph.nodes.every((n) => !n.isGhost), isTrue);
+      expect(graph.nodes.length, 2);
+
+      expect(graph.edges.length, 1);
+      final edge = graph.edges.first;
+      expect(edge.source.id, '1');
+      expect(edge.target.id, '2');
+      expect(edge.label, 'Hedef Not');
     });
   });
 }
