@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:ui' show AppExitResponse;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +8,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/core/storage/note_markdown_codec.dart';
@@ -20,6 +18,7 @@ import 'package:connected_notebook/features/media/services/image_service.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/providers/note_editor_provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
+import 'package:connected_notebook/features/notes/services/emergency_draft_store.dart';
 import 'package:connected_notebook/features/notes/services/voice_note_service.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_ai_sheet.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_app_bar.dart';
@@ -39,11 +38,16 @@ class MarkdownEditor extends StatefulWidget {
   final Function(Note) onSave;
   final Function()? onCancel;
 
+  /// Overrides the crash-draft store; tests use it to inject a vault key.
+  @visibleForTesting
+  final EmergencyDraftStore? emergencyDraftStore;
+
   const MarkdownEditor({
     super.key,
     this.note,
     required this.onSave,
     this.onCancel,
+    this.emergencyDraftStore,
   });
 
   /// Exposes vertical line offset calculations for tests and backward compatibility.
@@ -72,6 +76,22 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   /// Returns whether the active editor has unsaved changes.
   bool get isDirty => _isDirty;
 
+  late final EmergencyDraftStore _draftStore;
+  Timer? _draftDebounceTimer;
+
+  /// Key of the draft that was actually written. A brand-new note changes its
+  /// key once the repository assigns an id, so clearing must cover both.
+  String? _activeDraftKey;
+
+  /// Draft writes are coalesced: sealing an encrypted payload on every keystroke
+  /// would hit the disk (and the vault key) far more often than necessary.
+  static const Duration _draftDebounceDelay = Duration(seconds: 1);
+
+  String get _draftKey => EmergencyDraftStore.keyFor(
+        noteId: _persistedNoteId,
+        createdAt: _createdAt,
+      );
+
   /// Flushes any pending auto-save or dirty in-memory edits directly to disk.
   /// Returns the persisted note instance, or null if note was not dirty/locked.
   Future<Note?> flushPendingSave() async {
@@ -81,67 +101,80 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     return await _persistNoteInternal(closeAfterSave: false);
   }
 
+  void _scheduleEmergencyDraft() {
+    _draftDebounceTimer?.cancel();
+    _draftDebounceTimer = Timer(_draftDebounceDelay, _writeEmergencyDraft);
+  }
+
+  /// Persists a crash-recovery copy of the editor buffer.
+  ///
+  /// Drafts of encrypted notes are sealed with the vault key by
+  /// [EmergencyDraftStore]; this method never falls back to plaintext, so a
+  /// locked vault simply means "no draft" rather than a leaked note body.
   Future<void> _writeEmergencyDraft() async {
+    if (!mounted) return;
     if (_isEncrypted && !_isUnlocked) return;
+    final key = _draftKey;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final draftKey = 'crash_draft_${_persistedNoteId ?? 'new_$_createdAt'}';
-      final payload = jsonEncode({
-        'title': _titleController.text.trim(),
-        'content': _contentController.text,
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-      });
-      await prefs.setString(draftKey, payload);
-    } catch (_) {}
+      await _draftStore.save(
+        key: key,
+        title: _titleController.text.trim(),
+        content: _contentController.text,
+        encrypted: _isEncrypted,
+      );
+      _activeDraftKey = key;
+    } catch (e) {
+      debugPrint('Emergency draft skipped: $e');
+    }
   }
 
   Future<void> _clearEmergencyDraft() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final draftKey = 'crash_draft_${_persistedNoteId ?? 'new_$_createdAt'}';
-      await prefs.remove(draftKey);
-    } catch (_) {}
+    _draftDebounceTimer?.cancel();
+    final keys = <String>{_draftKey, ?_activeDraftKey};
+    for (final key in keys) {
+      try {
+        await _draftStore.clear(key);
+      } catch (_) {}
+    }
+    _activeDraftKey = null;
   }
 
   Future<void> _checkEmergencyDraft() async {
-    if (_isEncrypted) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final draftKey = 'crash_draft_${_persistedNoteId ?? 'new_$_createdAt'}';
-      final raw = prefs.getString(draftKey);
-      if (raw == null) return;
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      final draftTime = data['timestamp'] as int? ?? 0;
-      final noteUpdated = widget.note?.updatedAt ?? 0;
+      final draft = await _draftStore.load(
+        _draftKey,
+        encryptedNote: _isEncrypted,
+      );
+      if (draft == null || !mounted) return;
 
-      if (draftTime > noteUpdated && mounted) {
-        final draftTitle = data['title'] as String? ?? '';
-        final draftContent = data['content'] as String? ?? '';
-        if (draftContent != _contentController.text ||
-            draftTitle != _titleController.text.trim()) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text(
-                'Beklenmeyen bir kapanma sonrası kurtarılabilir taslak bulundu.',
-              ),
-              duration: const Duration(seconds: 10),
-              action: SnackBarAction(
-                label: 'Kurtar',
-                onPressed: () {
-                  setState(() {
-                    if (draftTitle.isNotEmpty) {
-                      _titleController.text = draftTitle;
-                    }
-                    _contentController.text = draftContent;
-                    _isDirty = true;
-                  });
-                  _scheduleAutoSave();
-                },
-              ),
-            ),
-          );
-        }
+      final noteUpdated = widget.note?.updatedAt ?? 0;
+      if (draft.savedAt <= noteUpdated) return;
+      if (draft.content == _contentController.text &&
+          draft.title == _titleController.text.trim()) {
+        return;
       }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Beklenmeyen bir kapanma sonrası kurtarılabilir taslak bulundu.',
+          ),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: 'Kurtar',
+            onPressed: () {
+              setState(() {
+                if (draft.title.isNotEmpty) {
+                  _titleController.text = draft.title;
+                }
+                _contentController.text = draft.content;
+                _isDirty = true;
+              });
+              _scheduleAutoSave();
+            },
+          ),
+        ),
+      );
     } catch (_) {}
   }
 
@@ -238,6 +271,11 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     _lastSavedContent = _contentController.text;
     _baselineDiskTitle = (widget.note?.title ?? '').trim();
     _baselineDiskContent = widget.note?.content ?? '';
+
+    _draftStore = widget.emergencyDraftStore ??
+        EmergencyDraftStore(encryptionResolver: () => _encryptionService);
+    // Abandoned drafts must not linger on disk.
+    unawaited(_draftStore.purgeExpired().catchError((_) => 0));
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -375,7 +413,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     }
 
     if (dirty && !_isAiLoading) {
-      _writeEmergencyDraft();
+      _scheduleEmergencyDraft();
       _scheduleAutoSave();
     } else if (!dirty) {
       _autoSaveTimer?.cancel();
@@ -543,6 +581,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   void dispose() {
     _lifecycleListener?.dispose();
     _autoSaveTimer?.cancel();
+    _draftDebounceTimer?.cancel();
     _watchedNoteProvider?.removeListener(_handleExternalWorkspaceUpdate);
     _titleController.removeListener(_onEditorFieldChanged);
     _contentController.removeListener(_onContentChanged);
@@ -793,6 +832,9 @@ class MarkdownEditorState extends State<MarkdownEditor> {
         _isUnlocked = true;
         _isDirty = false;
       });
+      // Drafts written for a locked vault are sealed, so they become readable
+      // only now that the key is available.
+      unawaited(_checkEmergencyDraft());
     } on NoteDecryptionException {
       _showError('Kasa anahtarı okunamadı; veri bozuk veya anahtar kayıpsa not açılamaz');
     } catch (e) {
@@ -1154,7 +1196,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                                       _tags.add(tag);
                                       _isDirty = true;
                                     });
-                                    _writeEmergencyDraft();
+                                    _scheduleEmergencyDraft();
                                     _scheduleAutoSave();
                                   }
                                 },
