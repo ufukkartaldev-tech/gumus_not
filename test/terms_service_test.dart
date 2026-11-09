@@ -42,9 +42,13 @@ void main() {
       final text = TermsService.termsMarkdown;
       expect(text, isNotEmpty);
       expect(text, contains('GÜMÜŞNOT KULLANIM ŞARTLARI'));
+      // The document must advertise the same version that acceptance stores.
+      expect(text, contains('Sürüm:** ${TermsService.currentVersion}'));
       expect(text, contains('AS IS'));
-      expect(text, contains('SORUMLULUĞUN SINIRLANDIRILMASI'));
-      expect(text, contains('Sıfır-Bilgi'));
+      expect(text, contains('TARAFLAR VE KABUL'));
+      expect(text, contains('GARANTİ REDDİ'));
+      expect(text, contains('sıfır-bilgi'));
+      expect(text, contains('YETKİLİ MAHKEME'));
     });
   });
 }

@@ -23,20 +23,29 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
 
     setState(() => _isSubmitting = true);
 
-    await TermsService.acceptTerms();
+    try {
+      await TermsService.acceptTerms();
 
-    if (widget.onAccepted != null) {
-      widget.onAccepted!();
-      return;
+      if (widget.onAccepted != null) {
+        widget.onAccepted!();
+        return;
+      }
+
+      if (!mounted) return;
+
+      final biometricService = BiometricService();
+      final isLockEnabled = await biometricService.isAppLockEnabled();
+
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(isLockEnabled ? '/lock' : '/');
+    } finally {
+      // The spinner must never outlive the operation: when an [onAccepted]
+      // callback keeps the screen alive, a stuck flag would leave the button
+      // spinning for the rest of the session.
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
-
-    if (!mounted) return;
-
-    final biometricService = BiometricService();
-    final isLockEnabled = await biometricService.isAppLockEnabled();
-
-    if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(isLockEnabled ? '/lock' : '/');
   }
 
   void _openTermsDetails() {
