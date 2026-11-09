@@ -35,21 +35,24 @@ class NoteNavigationDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final noteProvider = Provider.of<NoteProvider>(context);
     final notes = noteProvider.notes;
+    final primary = Theme.of(context).primaryColor;
 
     return Drawer(
       child: Column(
         children: [
           UserAccountsDrawerHeader(
+            // A theme-derived gradient replaces the header background image:
+            // `assets/header_bg.png` was never shipped nor declared in
+            // `pubspec.yaml`, so the old AssetImage silently failed to load and
+            // left a broken header (the onError callback swallowed the failure).
             decoration: BoxDecoration(
-              color: Theme.of(context).primaryColor,
-              image: DecorationImage(
-                image: const AssetImage('assets/header_bg.png'),
-                fit: BoxFit.cover,
-                colorFilter: ColorFilter.mode(
-                  Colors.black.withValues(alpha: 0.3),
-                  BlendMode.darken,
-                ),
-                onError: (_, _) {},
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  primary,
+                  Color.lerp(primary, Colors.black, 0.35)!,
+                ],
               ),
             ),
             accountName: const Text(
