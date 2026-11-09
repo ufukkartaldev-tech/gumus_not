@@ -20,6 +20,7 @@ import 'package:connected_notebook/features/notes/providers/note_editor_provider
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/services/emergency_draft_store.dart';
 import 'package:connected_notebook/features/notes/services/voice_note_service.dart';
+import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_ai_sheet.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_app_bar.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_bottom_sheets.dart';
@@ -621,8 +622,12 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     if (source == null || !mounted) return;
 
     try {
-      String? imagePath;
+      // Resolve everything that needs `context` before the first await.
       final imageService = context.read<ImageService>();
+      final notesDirectoryPath =
+          context.read<WorkspaceService?>()?.cachedWorkspacePath;
+
+      String? imagePath;
       if (source == ImageSource.gallery) {
         imagePath = await imageService.pickImageFromGallery();
       } else {
@@ -630,7 +635,14 @@ class MarkdownEditorState extends State<MarkdownEditor> {
       }
 
       if (imagePath != null) {
-        final markdownImage = '![Görsel ${DateTime.now().toString().substring(0, 10)}]($imagePath)';
+        // Store a workspace-relative reference so the note stays portable and
+        // backups keep working; legacy absolute paths still render.
+        final reference = ImageService.markdownReferenceFor(
+          imagePath,
+          notesDirectoryPath: notesDirectoryPath,
+        );
+        final markdownImage =
+            '![Görsel ${DateTime.now().toString().substring(0, 10)}]($reference)';
         _insertTextAtCursor('\n$markdownImage\n');
 
         if (mounted) {
@@ -638,7 +650,9 @@ class MarkdownEditorState extends State<MarkdownEditor> {
         }
       }
     } catch (e) {
-      _showError('Görsel eklenirken hata oluştu: $e');
+      if (mounted) {
+        _showError('Görsel eklenirken hata oluştu: $e');
+      }
     }
   }
 

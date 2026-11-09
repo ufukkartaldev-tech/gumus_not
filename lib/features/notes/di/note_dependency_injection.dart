@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -25,7 +28,16 @@ class NoteDependencyInjection {
         dispose: (_, service) => service.dispose(),
       ),
       Provider<ImageService>(
-        create: (_) => ImageService(),
+        create: (context) => ImageService(
+          // Attachments live inside the workspace so backups and Git carry them.
+          attachmentsDirResolver: () async {
+            final root =
+                await context.read<WorkspaceService>().getWorkspaceRoot();
+            return Directory(
+              p.join(root.path, ImageService.attachmentsFolderName),
+            );
+          },
+        ),
       ),
       Provider<GitSyncService>(
         create: (context) => GitSyncService(

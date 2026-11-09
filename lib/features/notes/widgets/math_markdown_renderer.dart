@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:path/path.dart' as path;
 import 'package:flutter_highlighter/flutter_highlighter.dart';
 import 'package:flutter_highlighter/themes/github.dart';
 import 'package:flutter_highlighter/themes/darcula.dart';
 import 'package:provider/provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
+import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 
 class WikilinkSyntax extends md.InlineSyntax {
   WikilinkSyntax() : super(r'\[\[(.*?)\]\]');
@@ -158,7 +160,7 @@ class MathMarkdownRenderer extends StatelessWidget {
             ),
           ),
           sizedImageBuilder: (config) =>
-              _buildMarkdownImage(config.uri, config.title, config.alt),
+              _buildMarkdownImage(context, config.uri, config.title, config.alt),
         ));
       }
       
@@ -172,7 +174,39 @@ class MathMarkdownRenderer extends StatelessWidget {
     return widgets;
   }
 
-  Widget _buildMarkdownImage(Uri uri, String? title, String? alt) {
+  /// Resolves a markdown image reference to an absolute file.
+  ///
+  /// New notes store workspace-relative references (`attachments/...`), which
+  /// are resolved against the active workspace; absolute paths written by older
+  /// versions keep working unchanged.
+  File _resolveLocalImage(BuildContext context, String reference) {
+    final direct = File(reference);
+    if (path.isAbsolute(reference)) return direct;
+
+    final notesPath = context.read<WorkspaceService?>()?.cachedWorkspacePath;
+    if (notesPath == null) return direct;
+
+    final workspaceRoot = path.dirname(path.normalize(notesPath));
+    return File(
+      path.join(workspaceRoot, reference.replaceAll('\\', '/')),
+    );
+  }
+
+  /// Extracts a usable local path from the markdown destination.
+  String _localReferenceFor(Uri uri) {
+    if (uri.scheme == 'file') return uri.toFilePath();
+    // Workspace-relative references arrive without a scheme; `path` is already
+    // percent-decoded, so names with spaces or Turkish characters work.
+    if (uri.scheme.isEmpty) return uri.path;
+    return uri.toString();
+  }
+
+  Widget _buildMarkdownImage(
+    BuildContext context,
+    Uri uri,
+    String? title,
+    String? alt,
+  ) {
     try {
       // Network image
       if (uri.scheme == 'http' || uri.scheme == 'https') {
@@ -192,9 +226,9 @@ class MathMarkdownRenderer extends StatelessWidget {
           ),
         );
       }
-      
-      // Local file image
-      final file = File(uri.scheme == 'file' ? uri.toFilePath() : uri.toString());
+
+      // Local file image (absolute legacy path or workspace-relative one)
+      final file = _resolveLocalImage(context, _localReferenceFor(uri));
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(

@@ -5,8 +5,71 @@ import 'package:path_provider/path_provider.dart';
 
 /// Service for handling image operations
 /// Follows Single Responsibility Principle: Only handles image-related operations
+///
+/// Images are stored inside the workspace (`<workspace>/attachments`) and notes
+/// reference them with a workspace-relative path. A backup, a Git clone or a
+/// folder copy therefore carries the pictures along, and the markdown stays
+/// valid on another machine (an absolute `C:\...` path would break).
 class ImageService {
+  ImageService({Future<Directory> Function()? attachmentsDirResolver})
+      : _attachmentsDirResolver = attachmentsDirResolver;
+
+  /// Workspace folder that receives note attachments.
+  static const String attachmentsFolderName = 'attachments';
+
+  final Future<Directory> Function()? _attachmentsDirResolver;
   final ImagePicker _imagePicker = ImagePicker();
+
+  /// Directory that receives new images.
+  ///
+  /// Falls back to the default workspace (`<documents>/GumusNot/attachments`)
+  /// when no resolver is injected, so files always land inside the folder the
+  /// backup logic archives.
+  Future<Directory> getAttachmentsDirectory() async {
+    final Directory dir;
+    final resolver = _attachmentsDirResolver;
+    if (resolver != null) {
+      dir = await resolver();
+    } else {
+      final appDir = await getApplicationDocumentsDirectory();
+      dir = Directory(
+        path.join(appDir.path, 'GumusNot', attachmentsFolderName),
+      );
+    }
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// Markdown reference for an image stored at [absolutePath].
+  ///
+  /// Files inside the workspace become workspace-relative
+  /// (`attachments/1712_photo.png`); anything else keeps its absolute path,
+  /// which is what notes written by older versions contain.
+  static String markdownReferenceFor(
+    String absolutePath, {
+    required String? notesDirectoryPath,
+  }) {
+    if (notesDirectoryPath == null || notesDirectoryPath.trim().isEmpty) {
+      return absolutePath;
+    }
+
+    final workspaceRoot = path.dirname(path.normalize(notesDirectoryPath));
+    final target = path.normalize(absolutePath);
+
+    // Windows compares paths case-insensitively; the picker and the stored
+    // workspace path do not always agree on casing.
+    final isInside = path.isWithin(workspaceRoot, target) ||
+        (Platform.isWindows &&
+            path.isWithin(
+              workspaceRoot.toLowerCase(),
+              target.toLowerCase(),
+            ));
+    if (!isInside) return absolutePath;
+
+    return path.relative(target, from: workspaceRoot).replaceAll('\\', '/');
+  }
 
   /// Pick image from gallery
   Future<String?> pickImageFromGallery() async {
@@ -48,17 +111,10 @@ class ImageService {
     }
   }
 
-  /// Save image to app's private directory
+  /// Save image to the workspace attachments directory
   Future<String> saveImageToAppDirectory(XFile imageFile) async {
     try {
-      // Get app's documents directory
-      final Directory appDir = await getApplicationDocumentsDirectory();
-      final Directory imagesDir = Directory(path.join(appDir.path, 'images'));
-
-      // Create images directory if it doesn't exist
-      if (!await imagesDir.exists()) {
-        await imagesDir.create(recursive: true);
-      }
+      final Directory imagesDir = await getAttachmentsDirectory();
 
       // Generate unique filename
       final String fileName = '${DateTime.now().millisecondsSinceEpoch}_${path.basename(imageFile.path)}';
@@ -112,11 +168,10 @@ class ImageService {
     }
   }
 
-  /// Get all images in app directory
+  /// Get all images stored in the workspace attachments directory
   Future<List<String>> getAllImages() async {
     try {
-      final Directory appDir = await getApplicationDocumentsDirectory();
-      final Directory imagesDir = Directory(path.join(appDir.path, 'images'));
+      final Directory imagesDir = await getAttachmentsDirectory();
 
       if (!await imagesDir.exists()) {
         return [];

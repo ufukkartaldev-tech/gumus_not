@@ -120,6 +120,20 @@ class WorkspaceService {
     return defaultPath;
   }
 
+  /// The last resolved notes path, available synchronously.
+  ///
+  /// Widgets that need the workspace during a build (image rendering, for
+  /// example) must not await; this returns `null` until the workspace has been
+  /// resolved once.
+  String? get cachedWorkspacePath => _cachedWorkspacePath;
+
+  /// The workspace folder that contains `notes/`, `templates/` and
+  /// `attachments/`.
+  Future<Directory> getWorkspaceRoot() async {
+    final notesDirectory = await getNotesDirectory();
+    return Directory(p.dirname(notesDirectory.path));
+  }
+
   /// Resolves the active [Directory], creating it on disk if it does not yet exist.
   Future<Directory> getNotesDirectory() async {
     final path = await getActiveWorkspacePath();
