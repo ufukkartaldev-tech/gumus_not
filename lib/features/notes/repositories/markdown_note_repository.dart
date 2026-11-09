@@ -16,11 +16,19 @@ class _CachedNoteEntry {
     required this.note,
     required this.modified,
     required this.size,
+    required this.path,
   });
 
   final Note note;
   final DateTime modified;
   final int size;
+
+  /// Real on-disk path of the cached note.
+  ///
+  /// The cache is keyed by a normalised (lower-cased) path for lookups; that key
+  /// must never be used as a file path, because on case-sensitive filesystems
+  /// it would point at a different, non-existent file.
+  final String path;
 }
 
 /// File-backed [NoteRepository]: every note is a standalone markdown file
@@ -95,6 +103,7 @@ class MarkdownNoteRepository implements NoteRepository {
       note: note,
       modified: fileStat.modified,
       size: fileStat.size,
+      path: file.path,
     );
     if (note.id != null) {
       _idToFilePath[note.id!] = file.path;
@@ -110,6 +119,7 @@ class MarkdownNoteRepository implements NoteRepository {
       note: savedNote,
       modified: stat.modified,
       size: stat.size,
+      path: file.path,
     );
     if (savedNote.id != null) {
       _idToFilePath[savedNote.id!] = file.path;
@@ -432,7 +442,7 @@ class MarkdownNoteRepository implements NoteRepository {
         updatedAt: DateTime.now().millisecondsSinceEpoch,
       );
       final candidateFile = File(
-        _idToFilePath[candidate.id!] ?? entry.key,
+        _idToFilePath[candidate.id!] ?? entry.value.path,
       );
       await _writeAndReplaceOldFile(
         dir: dir,

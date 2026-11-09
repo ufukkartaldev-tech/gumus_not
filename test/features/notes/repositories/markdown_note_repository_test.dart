@@ -284,6 +284,42 @@ eski düz metin''');
       final encNote = await repository.getNoteById(encId);
       expect(NoteEncryptionService.isEncryptedPayload(encNote!.content), isTrue);
     });
+
+    test('wikilink propagation rewrites files in place without leaving duplicates',
+        () async {
+      final targetId = await repository.addNote(
+        note(title: 'Eski Başlık', content: 'hedef içerik'),
+      );
+      await repository.addNote(
+        note(
+          title: 'Kaynak Not',
+          content: 'Bkz. [[Eski Başlık]] ve [[eski başlık]].',
+        ),
+      );
+
+      final target = await repository.getNoteById(targetId);
+      await repository.updateNote(target!.copyWith(title: 'Yeni Başlık'));
+
+      final markdownFiles = notesDir
+          .listSync()
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.md'))
+          .toList();
+
+      // Renaming must rewrite the two existing files, not add copies. A cache
+      // key used as a path (the previous behaviour) produced extra files on
+      // case-sensitive filesystems.
+      expect(markdownFiles.length, 2);
+      expect(
+        storedFileByTitle('Kaynak Not.md'),
+        contains('[[Yeni Başlık]]'),
+      );
+      expect(
+        storedFileByTitle('Kaynak Not.md'),
+        isNot(contains('[[Eski Başlık]]')),
+      );
+      expect(storedFileByTitle('Yeni Başlık.md'), contains('hedef içerik'));
+    });
   });
 }
 
