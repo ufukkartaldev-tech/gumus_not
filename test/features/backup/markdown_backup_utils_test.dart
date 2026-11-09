@@ -5,8 +5,11 @@ import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connected_notebook/features/backup/services/cloud_sync_service.dart';
 import 'package:connected_notebook/features/backup/services/markdown_backup_utils.dart';
+import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -471,6 +474,73 @@ void main() {
       expect(
         File('${restoreDir.path}/notes/v1not.md').readAsStringSync(),
         'v1nt',
+      );
+    });
+  });
+
+  group('Workspace resolution for configured workspaces', () {
+    late Directory customWorkspace;
+    late Directory customNotesDir;
+
+    setUp(() async {
+      customWorkspace = await Directory.systemTemp.createTemp('gn_custom_ws');
+      customNotesDir = Directory(p.join(customWorkspace.path, 'notes'))
+        ..createSync(recursive: true);
+      File(p.join(customNotesDir.path, 'ozel.md'))
+          .writeAsStringSync('---\ntitle: Özel\n---\nÖzel not gövdesi');
+      // WorkspaceService persists the *notes* directory, not the workspace root.
+      SharedPreferences.setMockInitialValues({
+        WorkspaceService.prefKeyWorkspacePath: customNotesDir.path,
+      });
+    });
+
+    tearDown(() async {
+      SharedPreferences.setMockInitialValues({});
+      if (customWorkspace.existsSync()) {
+        await customWorkspace.delete(recursive: true);
+      }
+    });
+
+    test('portable backup archives the configured workspace', () async {
+      final zipBytes = await MarkdownBackupUtils.createZipBackup();
+      final names = ZipDecoder()
+          .decodeBytes(zipBytes!)
+          .files
+          .map((f) => f.name)
+          .toList();
+
+      expect(names, contains('notes/ozel.md'));
+    });
+
+    test('encrypted backup archives the configured workspace', () async {
+      final encBytes = await MarkdownBackupUtils.createEncryptedBackup(
+        password: 'OzelAlanParolasi1!',
+        pbkdf2Iterations: 2000,
+      );
+      final zipBytes = MarkdownBackupUtils.decryptBackupPayload(
+        encBytes!,
+        'OzelAlanParolasi1!',
+      );
+      final names =
+          ZipDecoder().decodeBytes(zipBytes).files.map((f) => f.name).toList();
+
+      expect(names, contains('notes/ozel.md'));
+    });
+
+    test('restoring without an explicit root targets the configured workspace',
+        () async {
+      final archive = Archive()
+        ..addFile(ArchiveFile('notes/geri.md', 4, utf8.encode('geri')));
+
+      final count = await MarkdownBackupUtils.restoreArchive(
+        archive,
+        replaceExisting: false,
+      );
+
+      expect(count, 1);
+      expect(
+        File(p.join(customNotesDir.path, 'geri.md')).readAsStringSync(),
+        'geri',
       );
     });
   });

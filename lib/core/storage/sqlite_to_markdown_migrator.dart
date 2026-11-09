@@ -7,8 +7,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:connected_notebook/core/storage/note_markdown_codec.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
-import 'package:connected_notebook/features/notes/services/git_sync_service.dart';
 import 'package:connected_notebook/features/notes/services/template_file_storage.dart';
+import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 
 /// One-time migration from the retired SQLite database to markdown files.
 ///
@@ -59,8 +59,9 @@ class SqliteToMarkdownMigrator {
     final db = await openDatabase(dbPath, readOnly: true);
     List<int> counts;
     try {
-      final notesDir = Directory(await GitSyncService().getRepoPath());
-      if (!notesDir.existsSync()) notesDir.createSync(recursive: true);
+      // Migrate into the workspace the user actually configured, not into a
+      // hard-coded default the app would never read again.
+      final notesDir = await WorkspaceService().getNotesDirectory();
 
       var noteCount = 0;
       for (final row in await db.query('notes')) {

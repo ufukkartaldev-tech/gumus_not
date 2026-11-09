@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:connected_notebook/core/security/note_encryption_service.dart';
+import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 
 class InvalidBackupPasswordException implements Exception {
   final String message;
@@ -147,12 +148,20 @@ class MarkdownBackupUtils {
     return false;
   }
 
+  /// Resolves the workspace root (`<workspace>` containing `notes/` and
+  /// `templates/`) that backups and restores operate on.
+  ///
+  /// The custom workspace path is owned by [WorkspaceService]; reading any
+  /// other preference key here would silently back up the default folder while
+  /// the user's notes live somewhere else.
   static Future<Directory> _root() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final custom = prefs.getString('custom_workspace_path');
-      if (custom != null && custom.isNotEmpty) {
-        return Directory(custom);
+      final customNotesDir =
+          prefs.getString(WorkspaceService.prefKeyWorkspacePath);
+      if (customNotesDir != null && customNotesDir.trim().isNotEmpty) {
+        // The stored path points at `notes/`; its parent is the workspace.
+        return Directory(p.dirname(p.normalize(customNotesDir.trim())));
       }
     } catch (_) {}
     final docs = await getApplicationDocumentsDirectory();
