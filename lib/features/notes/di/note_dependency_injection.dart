@@ -14,7 +14,6 @@ import 'package:connected_notebook/features/notes/repositories/note_repository.d
 import 'package:connected_notebook/features/notes/services/git_sync_service.dart';
 import 'package:connected_notebook/features/notes/services/advanced_search_service.dart';
 import 'package:connected_notebook/features/notes/services/backlink_service.dart';
-import 'package:connected_notebook/features/notes/services/note_service.dart';
 import 'package:connected_notebook/features/notes/services/search_service_interface.dart';
 import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 
@@ -69,12 +68,6 @@ class NoteDependencyInjection {
       Provider<SearchService>(
         create: (context) =>
             AdvancedSearchService(context.read<NoteRepository>()),
-      ),
-      Provider<NoteService>(
-        create: (context) => NoteService(
-          context.read<NoteRepository>(),
-          context.read<BacklinkService>(),
-        ),
       ),
       ChangeNotifierProvider<NoteProvider>(
         create: (context) => NoteProvider(

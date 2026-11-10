@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
-import 'package:connected_notebook/features/notes/repositories/mock_note_repository.dart';
+import '../../../support/mock_note_repository.dart';
 import 'package:connected_notebook/features/notes/services/backlink_service.dart';
 
 void main() {
