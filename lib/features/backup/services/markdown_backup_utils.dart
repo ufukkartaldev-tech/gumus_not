@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
@@ -331,11 +332,13 @@ class MarkdownBackupUtils {
     bool includeVaultEnvelope = true,
   }) async {
     final dir = root ?? await _root();
-    if (!dir.existsSync()) return null;
+    if (!await dir.exists()) return null;
 
-    final archive = Archive();
-    var fileCount = 0;
-    for (final entity in dir.listSync(recursive: true, followLinks: false)) {
+    // Enumerate and read asynchronously: a large workspace used to block the UI
+    // isolate for the whole archive, and the synchronous calls also stalled the
+    // frame that opened the backup screen.
+    final entries = <(String, Uint8List)>[];
+    await for (final entity in dir.list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
       final relative =
           p.relative(entity.path, from: dir.path).replaceAll('\\', '/');
@@ -345,12 +348,21 @@ class MarkdownBackupUtils {
       )) {
         continue;
       }
-      final bytes = entity.readAsBytesSync();
-      archive.addFile(ArchiveFile(relative, bytes.length, bytes));
-      fileCount++;
+      entries.add((relative, await entity.readAsBytes()));
     }
 
-    if (fileCount == 0) return null;
+    if (entries.isEmpty) return null;
+
+    // Compression is CPU bound; keep it off the isolate that renders frames.
+    return Isolate.run(() => _encodeArchive(entries));
+  }
+
+  /// Builds the ZIP payload. Runs inside a worker isolate.
+  static List<int>? _encodeArchive(List<(String, Uint8List)> entries) {
+    final archive = Archive();
+    for (final (name, bytes) in entries) {
+      archive.addFile(ArchiveFile(name, bytes.length, bytes));
+    }
     return ZipEncoder().encode(archive);
   }
 
@@ -412,8 +424,9 @@ class MarkdownBackupUtils {
   static Future<void> _clearMarkdownFiles(Directory root) async {
     for (final sub in ['notes', 'templates']) {
       final dir = Directory(p.join(root.path, sub));
-      if (!dir.existsSync()) continue;
-      for (final entity in dir.listSync(recursive: true, followLinks: false)) {
+      if (!await dir.exists()) continue;
+      await for (final entity
+          in dir.list(recursive: true, followLinks: false)) {
         if (entity is File && entity.path.endsWith('.md')) {
           await entity.delete();
         }
@@ -423,6 +436,9 @@ class MarkdownBackupUtils {
 
   /// Creates a temporary snapshot of current notes and templates
   /// to enable instantaneous rollback if restoration fails midway.
+  ///
+  /// All IO is asynchronous so the progress indicator keeps animating while a
+  /// large workspace is copied.
   static Future<Directory> _createSafetySnapshot(Directory dir) async {
     Directory tempDir;
     try {
@@ -433,24 +449,35 @@ class MarkdownBackupUtils {
     final snapshotDir = Directory(
       p.join(tempDir.path, 'gn_restore_snap_${DateTime.now().millisecondsSinceEpoch}'),
     );
-    if (snapshotDir.existsSync()) snapshotDir.deleteSync(recursive: true);
-    snapshotDir.createSync(recursive: true);
+    if (await snapshotDir.exists()) {
+      await snapshotDir.delete(recursive: true);
+    }
+    await snapshotDir.create(recursive: true);
 
     for (final sub in ['notes', 'templates']) {
-      final srcSub = Directory(p.join(dir.path, sub));
-      if (!srcSub.existsSync()) continue;
-      final dstSub = Directory(p.join(snapshotDir.path, sub));
-      dstSub.createSync(recursive: true);
-      for (final entity in srcSub.listSync(recursive: true, followLinks: false)) {
-        if (entity is File) {
-          final rel = p.relative(entity.path, from: srcSub.path);
-          final dstFile = File(p.join(dstSub.path, rel));
-          dstFile.parent.createSync(recursive: true);
-          entity.copySync(dstFile.path);
-        }
-      }
+      await _copyTree(
+        source: Directory(p.join(dir.path, sub)),
+        destination: Directory(p.join(snapshotDir.path, sub)),
+      );
     }
     return snapshotDir;
+  }
+
+  /// Copies every file under [source] into [destination], preserving layout.
+  static Future<void> _copyTree({
+    required Directory source,
+    required Directory destination,
+  }) async {
+    if (!await source.exists()) return;
+    await destination.create(recursive: true);
+
+    await for (final entity in source.list(recursive: true, followLinks: false)) {
+      if (entity is! File) continue;
+      final relative = p.relative(entity.path, from: source.path);
+      final target = File(p.join(destination.path, relative));
+      await target.parent.create(recursive: true);
+      await entity.copy(target.path);
+    }
   }
 
   /// Restores the original workspace files from the safety snapshot.
@@ -461,18 +488,10 @@ class MarkdownBackupUtils {
     try {
       await _clearMarkdownFiles(targetDir);
       for (final sub in ['notes', 'templates']) {
-        final srcSub = Directory(p.join(snapshotDir.path, sub));
-        if (!srcSub.existsSync()) continue;
-        final dstSub = Directory(p.join(targetDir.path, sub));
-        dstSub.createSync(recursive: true);
-        for (final entity in srcSub.listSync(recursive: true, followLinks: false)) {
-          if (entity is File) {
-            final rel = p.relative(entity.path, from: srcSub.path);
-            final dstFile = File(p.join(dstSub.path, rel));
-            dstFile.parent.createSync(recursive: true);
-            entity.copySync(dstFile.path);
-          }
-        }
+        await _copyTree(
+          source: Directory(p.join(snapshotDir.path, sub)),
+          destination: Directory(p.join(targetDir.path, sub)),
+        );
       }
     } catch (e) {
       debugPrint('Rollback error: $e');
