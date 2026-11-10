@@ -66,9 +66,14 @@ class MarkdownNoteRepository implements NoteRepository {
   List<Note>? _sortedCache;
   DateTime? _lastDirectorySync;
   int _debugDiskReadCount = 0;
+  int _debugDuplicateIdRepairs = 0;
 
   @visibleForTesting
   int get debugDiskReadCount => _debugDiskReadCount;
+
+  /// Number of notes whose duplicated id was reassigned during scanning.
+  @visibleForTesting
+  int get debugDuplicateIdRepairs => _debugDuplicateIdRepairs;
 
   bool get _isAvailable => !kIsWeb;
 
@@ -95,10 +100,23 @@ class MarkdownNoteRepository implements NoteRepository {
   }
 
   Future<Note> _readAndCacheFile(File file, {FileStat? stat}) async {
-    final fileStat = stat ?? await file.stat();
+    var fileStat = stat ?? await file.stat();
     _debugDiskReadCount++;
-    final note = await NoteMarkdownCodec.deserializeFromFileAsync(file);
+    var note = await NoteMarkdownCodec.deserializeFromFileAsync(file);
     final key = _normPath(file.path);
+
+    // A copied note file (or a hash collision in the filename fallback) can
+    // carry an id another file already owns. Both files would then collapse
+    // into a single id-keyed entry and one of the notes would disappear from
+    // every id-based lookup. The newcomer gets a fresh id, persisted so the
+    // fix survives the next scan.
+    final ownerPath = note.id == null ? null : _idToFilePath[note.id!];
+    if (ownerPath != null && _normPath(ownerPath) != key) {
+      note = await _reassignDuplicateId(note, file);
+      // The rewrite changed the file, so refresh the stat used for the cache.
+      fileStat = await file.stat();
+    }
+
     _fileCache[key] = _CachedNoteEntry(
       note: note,
       modified: fileStat.modified,
@@ -110,6 +128,24 @@ class MarkdownNoteRepository implements NoteRepository {
     }
     _sortedCache = null;
     return note;
+  }
+
+  /// Gives [note] an unused id and rewrites [file] so the assignment sticks.
+  Future<Note> _reassignDuplicateId(Note note, File file) async {
+    var candidate = DateTime.now().millisecondsSinceEpoch;
+    while (_idToFilePath.containsKey(candidate)) {
+      candidate++;
+    }
+
+    final reassigned = note.copyWith(id: candidate);
+    _onInternalWrite?.call();
+    await _writeFileAtomically(file, NoteMarkdownCodec.serialize(reassigned));
+    _debugDuplicateIdRepairs++;
+    debugPrint(
+      'Duplicate note id ${note.id} detected; "${note.title}" reassigned to '
+      '$candidate.',
+    );
+    return reassigned;
   }
 
   Future<void> _cacheSavedNote(File file, Note savedNote) async {

@@ -320,6 +320,45 @@ eski düz metin''');
       );
       expect(storedFileByTitle('Yeni Başlık.md'), contains('hedef içerik'));
     });
+
+    test('duplicate note ids are repaired and persisted during a scan', () async {
+      // Simulates a note file copied outside the app: the frontmatter id is
+      // duplicated, which used to make one of the notes vanish from every
+      // id-keyed lookup.
+      File(p.join(notesDir.path, 'Asil.md')).writeAsStringSync(
+        '---\nid: 4242\ntitle: "Asıl"\ncreatedAt: 1\nupdatedAt: 1\n---\nAsıl içerik',
+      );
+      File(p.join(notesDir.path, 'Kopya.md')).writeAsStringSync(
+        '---\nid: 4242\ntitle: "Kopya"\ncreatedAt: 1\nupdatedAt: 1\n---\nKopya içerik',
+      );
+
+      final notes = await repository.getAllNotes();
+
+      expect(notes.length, 2);
+      expect(
+        notes.map((n) => n.id).toSet().length,
+        2,
+        reason: 'ids must be unique after the scan',
+      );
+      expect(repository.debugDuplicateIdRepairs, 1);
+
+      // Both notes stay reachable by their own id and keep their content.
+      for (final note in notes) {
+        final fetched = await repository.getNoteById(note.id!);
+        expect(fetched?.title, note.title);
+      }
+
+      // The repair was written to disk, so a fresh repository sees the fix.
+      final freshRepository = MarkdownNoteRepository(
+        encryptionService: encryptionService,
+        enableGit: false,
+        notesDirResolver: () async => notesDir,
+      );
+      final reloaded = await freshRepository.getAllNotes();
+      expect(reloaded.length, 2);
+      expect(reloaded.map((n) => n.id).toSet().length, 2);
+      expect(freshRepository.debugDuplicateIdRepairs, 0);
+    });
   });
 }
 
