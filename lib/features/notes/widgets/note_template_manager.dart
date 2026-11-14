@@ -12,6 +12,7 @@ class NoteTemplateManager extends StatefulWidget {
 }
 
 class _NoteTemplateManagerState extends State<NoteTemplateManager> {
+  String _selectedCategory = 'Tümü';
   final List<Template> _defaultTemplates = [
     Template(
       name: 'Toplantı Notları',
@@ -300,7 +301,6 @@ ${'Kitabın ana mesajı'}
 
   Widget _buildCategories() {
     final categories = ['Tümü', 'İş', 'Kişisel', 'Proje', 'Yaratıcılık', 'Okuma'];
-    String selectedCategory = 'Tümü';
 
     return Container(
       height: 60,
@@ -315,10 +315,10 @@ ${'Kitabın ana mesajı'}
             padding: const EdgeInsets.only(right: 8),
             child: FilterChip(
               label: Text(category),
-              selected: selectedCategory == category,
+              selected: _selectedCategory == category,
               onSelected: (selected) {
                 setState(() {
-                  selectedCategory = selected ? category : 'Tümü';
+                  _selectedCategory = selected ? category : 'Tümü';
                 });
               },
               backgroundColor: Theme.of(context).colorScheme.surface,
@@ -331,11 +331,15 @@ ${'Kitabın ana mesajı'}
   }
 
   Widget _buildTemplatesList() {
+    final filteredTemplates = _selectedCategory == 'Tümü'
+        ? _defaultTemplates
+        : _defaultTemplates.where((t) => t.category == _selectedCategory).toList();
+
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: _defaultTemplates.length,
+      itemCount: filteredTemplates.length,
       itemBuilder: (context, index) {
-        final template = _defaultTemplates[index];
+        final template = filteredTemplates[index];
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
           child: ExpansionTile(

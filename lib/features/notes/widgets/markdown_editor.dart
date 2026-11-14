@@ -580,6 +580,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
 
   @override
   void dispose() {
+    _voiceNoteService.stopListening();
     _lifecycleListener?.dispose();
     _autoSaveTimer?.cancel();
     _draftDebounceTimer?.cancel();
@@ -683,6 +684,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
         final initialText = _contentController.text;
 
         await _voiceNoteService.startListening((text) {
+          if (!mounted) return;
           final separator = initialText.isEmpty || initialText.endsWith(' ') || initialText.endsWith('\n') ? '' : ' ';
           setState(() {
             _contentController.text = initialText + separator + text;

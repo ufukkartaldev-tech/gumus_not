@@ -179,8 +179,13 @@ class _CrossReferenceTrackerState extends State<CrossReferenceTracker> {
         _relatedNotes = resolvedNotes;
         _isCalculatingSimilarity = false;
       });
+    } catch (_) {
+      // ignore
     } finally {
       receivePort.close();
+      if (mounted && _isCalculatingSimilarity) {
+        setState(() => _isCalculatingSimilarity = false);
+      }
     }
   }
 
