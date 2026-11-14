@@ -67,6 +67,31 @@ void main() {
       final defaultPath = await workspaceService.getDefaultWorkspacePath();
       expect(activePath, equals(defaultPath));
     });
+
+    test('resolveWorkspaceRoot correctly distinguishes notes folders from custom workspaces', () {
+      final defaultNotes = p.normalize('/Users/test/Documents/GumusNot/notes');
+      expect(WorkspaceService.resolveWorkspaceRoot(defaultNotes), equals(p.normalize('/Users/test/Documents/GumusNot')));
+
+      final winNotes = p.normalize('D:/MyWorkspace/notes');
+      expect(WorkspaceService.resolveWorkspaceRoot(winNotes), equals(p.normalize('D:/MyWorkspace')));
+
+      // Case-insensitivity check
+      final winNotesUpper = p.normalize('D:/MyWorkspace/NOTES');
+      expect(WorkspaceService.resolveWorkspaceRoot(winNotesUpper), equals(p.normalize('D:/MyWorkspace')));
+
+      final customDir = p.normalize('D:/Notlar');
+      expect(WorkspaceService.resolveWorkspaceRoot(customDir), equals(p.normalize('D:/Notlar')));
+
+      final rootDir = p.normalize('D:/');
+      expect(WorkspaceService.resolveWorkspaceRoot(rootDir), equals(p.normalize('D:/')));
+    });
+
+    test('getWorkspaceRoot returns self for non-notes custom workspace without escalating', () async {
+      final customFolder = p.join(tempDir.path, 'MyPersonalNotes');
+      await workspaceService.setWorkspacePath(customFolder);
+      final wsRoot = await workspaceService.getWorkspaceRoot();
+      expect(wsRoot.path, equals(p.normalize(customFolder)));
+    });
   });
 
   group('WorkspaceService reactive file watcher', () {

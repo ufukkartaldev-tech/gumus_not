@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -55,7 +56,8 @@ class ImageService {
       return absolutePath;
     }
 
-    final workspaceRoot = path.dirname(path.normalize(notesDirectoryPath));
+    final workspaceRoot =
+        WorkspaceService.resolveWorkspaceRoot(notesDirectoryPath);
     final target = path.normalize(absolutePath);
 
     // Windows compares paths case-insensitively; the picker and the stored

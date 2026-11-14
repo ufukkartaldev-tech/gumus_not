@@ -161,8 +161,9 @@ class MarkdownBackupUtils {
       final customNotesDir =
           prefs.getString(WorkspaceService.prefKeyWorkspacePath);
       if (customNotesDir != null && customNotesDir.trim().isNotEmpty) {
-        // The stored path points at `notes/`; its parent is the workspace.
-        return Directory(p.dirname(p.normalize(customNotesDir.trim())));
+        return Directory(
+          WorkspaceService.resolveWorkspaceRoot(customNotesDir.trim()),
+        );
       }
     } catch (_) {}
     final docs = await getApplicationDocumentsDirectory();
@@ -419,17 +420,34 @@ class MarkdownBackupUtils {
     return count;
   }
 
-  /// Deletes every markdown file under notes/ and templates/, leaving
-  /// directories, dotfiles and anything else untouched.
+  /// Deletes markdown files under workspace notes and templates directories,
+  /// leaving dotfiles, attachments and non-markdown files untouched.
   static Future<void> _clearMarkdownFiles(Directory root) async {
-    for (final sub in ['notes', 'templates']) {
-      final dir = Directory(p.join(root.path, sub));
-      if (!await dir.exists()) continue;
-      await for (final entity
-          in dir.list(recursive: true, followLinks: false)) {
-        if (entity is File && entity.path.endsWith('.md')) {
-          await entity.delete();
+    final notesDir = Directory(p.join(root.path, 'notes'));
+    if (await notesDir.exists()) {
+      await _deleteMdIn(notesDir);
+    } else {
+      // Custom workspace where root itself holds notes directly
+      await _deleteMdIn(root, excludedFolderNames: const {'templates', '.git', 'attachments'});
+    }
+    final templatesDir = Directory(p.join(root.path, 'templates'));
+    if (await templatesDir.exists()) {
+      await _deleteMdIn(templatesDir);
+    }
+  }
+
+  static Future<void> _deleteMdIn(
+    Directory dir, {
+    Set<String> excludedFolderNames = const {},
+  }) async {
+    await for (final entity in dir.list(recursive: true, followLinks: false)) {
+      if (entity is File && entity.path.endsWith('.md')) {
+        if (excludedFolderNames.isNotEmpty) {
+          final rel = p.relative(entity.path, from: dir.path).replaceAll('\\', '/');
+          final topFolder = rel.split('/').first;
+          if (excludedFolderNames.contains(topFolder)) continue;
         }
+        await entity.delete();
       }
     }
   }
@@ -454,10 +472,25 @@ class MarkdownBackupUtils {
     }
     await snapshotDir.create(recursive: true);
 
-    for (final sub in ['notes', 'templates']) {
+    final notesDir = Directory(p.join(dir.path, 'notes'));
+    if (await notesDir.exists()) {
       await _copyTree(
-        source: Directory(p.join(dir.path, sub)),
-        destination: Directory(p.join(snapshotDir.path, sub)),
+        source: notesDir,
+        destination: Directory(p.join(snapshotDir.path, 'notes')),
+      );
+    } else {
+      await _copyTree(
+        source: dir,
+        destination: snapshotDir,
+        excludedFolderNames: const {'templates', '.git'},
+      );
+    }
+
+    final templatesDir = Directory(p.join(dir.path, 'templates'));
+    if (await templatesDir.exists()) {
+      await _copyTree(
+        source: templatesDir,
+        destination: Directory(p.join(snapshotDir.path, 'templates')),
       );
     }
     return snapshotDir;
@@ -467,6 +500,7 @@ class MarkdownBackupUtils {
   static Future<void> _copyTree({
     required Directory source,
     required Directory destination,
+    Set<String> excludedFolderNames = const {},
   }) async {
     if (!await source.exists()) return;
     await destination.create(recursive: true);
@@ -474,6 +508,10 @@ class MarkdownBackupUtils {
     await for (final entity in source.list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
       final relative = p.relative(entity.path, from: source.path);
+      if (excludedFolderNames.isNotEmpty) {
+        final topFolder = relative.replaceAll('\\', '/').split('/').first;
+        if (excludedFolderNames.contains(topFolder)) continue;
+      }
       final target = File(p.join(destination.path, relative));
       await target.parent.create(recursive: true);
       await entity.copy(target.path);

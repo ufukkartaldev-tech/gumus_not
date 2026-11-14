@@ -131,7 +131,25 @@ class WorkspaceService {
   /// `attachments/`.
   Future<Directory> getWorkspaceRoot() async {
     final notesDirectory = await getNotesDirectory();
-    return Directory(p.dirname(notesDirectory.path));
+    return Directory(resolveWorkspaceRoot(notesDirectory.path));
+  }
+
+  /// Resolves the workspace root folder from a notes directory path.
+  ///
+  /// If the directory is named `notes` (e.g. `<docs>/GumusNot/notes` or `<custom>/notes`),
+  /// its parent is treated as the workspace root containing `notes/`, `templates/`, and `attachments/`.
+  /// Otherwise, when the user selects a custom folder (e.g. `D:\Notlar`), that folder itself
+  /// is treated as the workspace root to prevent escaping to parent directories (or root drive).
+  static String resolveWorkspaceRoot(String notesPath) {
+    final normalized = p.normalize(notesPath);
+    final base = p.basename(normalized).toLowerCase();
+    if (base == 'notes') {
+      final parent = p.dirname(normalized);
+      if (parent != normalized && parent.isNotEmpty) {
+        return parent;
+      }
+    }
+    return normalized;
   }
 
   /// Resolves the active [Directory], creating it on disk if it does not yet exist.

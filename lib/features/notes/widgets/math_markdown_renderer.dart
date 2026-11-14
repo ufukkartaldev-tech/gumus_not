@@ -186,7 +186,7 @@ class MathMarkdownRenderer extends StatelessWidget {
     final notesPath = context.read<WorkspaceService?>()?.cachedWorkspacePath;
     if (notesPath == null) return direct;
 
-    final workspaceRoot = path.dirname(path.normalize(notesPath));
+    final workspaceRoot = WorkspaceService.resolveWorkspaceRoot(notesPath);
     return File(
       path.join(workspaceRoot, reference.replaceAll('\\', '/')),
     );
