@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
 import 'package:connected_notebook/features/ai/models/ai_exception.dart';
+import 'package:connected_notebook/features/ai/models/ai_provider_type.dart';
 
 /// Modal bottom sheet and streaming runner for developer AI assistant actions in the editor.
 class EditorAiSheet {
@@ -137,6 +138,12 @@ class EditorAiSheet {
     );
 
     if (action == null) return;
+
+    if (isEncrypted) {
+      if (!context.mounted) return;
+      final confirmed = await _confirmEncryptedNoteAiTransmission(aiProvider);
+      if (!confirmed) return;
+    }
 
     String? customInstruction;
     if (action == 'custom_prompt') {
@@ -353,5 +360,45 @@ class EditorAiSheet {
       ),
     );
     return result;
+  }
+
+  Future<bool> _confirmEncryptedNoteAiTransmission(AiProvider aiProvider) async {
+    final providerType = aiProvider.config.providerType;
+    final providerName = providerType == AiProviderType.gemini
+        ? 'Google Gemini'
+        : (providerType == AiProviderType.openAiCompatible
+            ? 'OpenAI / Harici AI'
+            : 'Harici AI');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(
+          Icons.security_update_warning_rounded,
+          color: Colors.amber,
+          size: 36,
+        ),
+        title: const Text('Şifreli Not Güvenlik Uyarısı'),
+        content: Text(
+          'Bu not kasanızda (Vault) uçtan uca şifrelenmiştir.\n\n'
+          'Yapay zeka asistanını çalıştırmak, içeriği şifresi çözülmüş (düz metin) halde '
+          'harici $providerName sunucusuna gönderecektir.\n\n'
+          'İçeriğin internet üzerinden üçüncü taraf sunucuya aktarılmasını onaylıyor musunuz?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('İptal'),
+          ),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.amber.withValues(alpha: 0.2),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Anladım, Gönder'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 }
