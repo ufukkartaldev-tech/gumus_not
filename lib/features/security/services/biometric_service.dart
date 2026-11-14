@@ -10,6 +10,16 @@ class BiometricService {
 
   static const String _appLockKey = 'app_lock_enabled';
 
+  static bool _isSessionUnlocked = false;
+
+  /// Returns true if the session is currently authenticated or if app lock is inactive.
+  static bool get isSessionUnlocked => _isSessionUnlocked;
+
+  /// Updates the active session unlock state.
+  static void setSessionUnlocked(bool unlocked) {
+    _isSessionUnlocked = unlocked;
+  }
+
   /// Cihazda biyometrik veya cihaz kilidi (PIN/Şifre) var mı kontrol eder
   Future<bool> canCheckBiometrics() async {
     try {

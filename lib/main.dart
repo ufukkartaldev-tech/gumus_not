@@ -18,6 +18,7 @@ import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/calendar/presentation/calendar_screen.dart';
 import 'package:connected_notebook/features/security/presentation/lock_screen.dart';
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
+import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
 import 'package:connected_notebook/features/legal/services/terms_service.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
@@ -105,11 +106,64 @@ void main() async {
   runApp(ConnectedNotebookApp(themeProvider: themeProvider, shortcutManager: shortcutManager));
 }
 
-class ConnectedNotebookApp extends StatelessWidget {
+class ConnectedNotebookApp extends StatefulWidget {
   final ThemeProvider themeProvider;
   final AppShortcutManager shortcutManager;
 
-  const ConnectedNotebookApp({super.key, required this.themeProvider, required this.shortcutManager});
+  const ConnectedNotebookApp({
+    super.key,
+    required this.themeProvider,
+    required this.shortcutManager,
+  });
+
+  @override
+  State<ConnectedNotebookApp> createState() => _ConnectedNotebookAppState();
+}
+
+class _ConnectedNotebookAppState extends State<ConnectedNotebookApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _handleAppBackgrounded();
+    }
+  }
+
+  Future<void> _handleAppBackgrounded() async {
+    final biometricService = BiometricService();
+    final isLockEnabled = await biometricService.isAppLockEnabled();
+    if (isLockEnabled) {
+      BiometricService.setSessionUnlocked(false);
+      final navContext = navigatorKey.currentContext;
+      if (navContext != null && navContext.mounted) {
+        try {
+          await navContext
+              .read<NoteEncryptionService>()
+              .lockVault(purgePersistedIfRecoverable: true);
+        } catch (_) {}
+      }
+      final route = AppLockRouteObserver.currentRoute;
+      if (route != '/lock' &&
+          route != '/splash' &&
+          route != '/terms-acceptance') {
+        navigatorKey.currentState
+            ?.pushNamedAndRemoveUntil('/lock', (route) => false);
+      }
+    }
+  }
 
   LogicalKeySet _parseShortcut(String shortcutStr) {
     final parts = shortcutStr.split('+');
@@ -160,8 +214,8 @@ class ConnectedNotebookApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider.value(value: themeProvider),
-        ChangeNotifierProvider.value(value: shortcutManager),
+        ChangeNotifierProvider.value(value: widget.themeProvider),
+        ChangeNotifierProvider.value(value: widget.shortcutManager),
         ChangeNotifierProvider(create: (_) => AiProvider()..loadConfig()),
         ...NoteDependencyInjection.getProviders(),
       ],
@@ -179,6 +233,9 @@ class ConnectedNotebookApp extends StatelessWidget {
               actions: {
                 CommandPaletteIntent: CallbackAction<CommandPaletteIntent>(
                   onInvoke: (intent) {
+                    if (!BiometricService.isSessionUnlocked) {
+                      return null;
+                    }
                     final route = AppLockRouteObserver.currentRoute;
                     if (route == '/lock' || route == '/splash' || route == '/terms-acceptance') {
                       return null;
@@ -192,6 +249,9 @@ class ConnectedNotebookApp extends StatelessWidget {
                 ),
                 NewNoteIntent: CallbackAction<NewNoteIntent>(
                   onInvoke: (intent) {
+                    if (!BiometricService.isSessionUnlocked) {
+                      return null;
+                    }
                     final route = AppLockRouteObserver.currentRoute;
                     if (route == '/lock' || route == '/splash' || route == '/terms-acceptance') {
                       return null;
@@ -225,6 +285,7 @@ class ConnectedNotebookApp extends StatelessWidget {
                       }
                       final biometricService = BiometricService();
                       final isLockEnabled = await biometricService.isAppLockEnabled();
+                      BiometricService.setSessionUnlocked(!isLockEnabled);
                       if (context.mounted) {
                         Navigator.of(context).pushReplacementNamed(isLockEnabled ? '/lock' : '/');
                       }

@@ -1,18 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/core/utils/shortcut_manager.dart';
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
 
 class LockScreen extends StatefulWidget {
-  const LockScreen({super.key});
+  final NoteEncryptionService? encryptionService;
+  final BiometricService? biometricService;
+
+  const LockScreen({super.key, this.encryptionService, this.biometricService});
 
   @override
   State<LockScreen> createState() => _LockScreenState();
 }
 
 class _LockScreenState extends State<LockScreen> {
-  final BiometricService _biometricService = BiometricService();
-  final NoteEncryptionService _encryptionService = NoteEncryptionService();
+  late final BiometricService _biometricService =
+      widget.biometricService ?? BiometricService();
+  NoteEncryptionService get _encryptionService {
+    if (widget.encryptionService != null) return widget.encryptionService!;
+    try {
+      return context.read<NoteEncryptionService>();
+    } catch (_) {
+      return NoteEncryptionService();
+    }
+  }
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isAuthenticating = false;
@@ -65,6 +77,7 @@ class _LockScreenState extends State<LockScreen> {
 
     if (!mounted) return;
     if (authenticated) {
+      BiometricService.setSessionUnlocked(true);
       Navigator.of(context).pushReplacementNamed('/');
     } else {
       setState(() {
@@ -97,6 +110,7 @@ class _LockScreenState extends State<LockScreen> {
 
       if (isValid) {
         // App Lock doğrulaması başarılı; kasa DEK'i oturuma açılmadan fail-closed şekilde ana ekrana geçilir
+        BiometricService.setSessionUnlocked(true);
         _passwordController.clear();
         Navigator.of(context).pushReplacementNamed('/');
       } else {

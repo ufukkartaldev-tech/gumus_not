@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:connected_notebook/core/utils/shortcut_manager.dart';
 import 'package:connected_notebook/features/security/presentation/lock_screen.dart';
+import 'package:connected_notebook/features/security/services/biometric_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,5 +52,16 @@ void main() {
     expect(actionsWidget.actions.containsKey(NewNoteIntent), isTrue);
     expect(actionsWidget.actions[CommandPaletteIntent], isA<DoNothingAction>());
     expect(actionsWidget.actions[NewNoteIntent], isA<DoNothingAction>());
+  });
+
+  test('BiometricService session unlock state defaults to false and updates', () {
+    BiometricService.setSessionUnlocked(false);
+    expect(BiometricService.isSessionUnlocked, isFalse);
+
+    BiometricService.setSessionUnlocked(true);
+    expect(BiometricService.isSessionUnlocked, isTrue);
+
+    BiometricService.setSessionUnlocked(false);
+    expect(BiometricService.isSessionUnlocked, isFalse);
   });
 }
