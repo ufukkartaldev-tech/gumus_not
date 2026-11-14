@@ -1,7 +1,53 @@
 
 class LatexExportService {
+  /// Escapes LaTeX special characters in plain text metadata (title, author, etc.).
+  static String escapeLatexText(String text) {
+    return text
+        .replaceAll(r'\', r'\textbackslash{}')
+        .replaceAll(r'%', r'\%')
+        .replaceAll(r'$', r'\$')
+        .replaceAll(r'&', r'\&')
+        .replaceAll(r'#', r'\#')
+        .replaceAll(r'_', r'\_')
+        .replaceAll(r'{', r'\{')
+        .replaceAll(r'}', r'\}')
+        .replaceAll(r'~', r'\textasciitilde{}')
+        .replaceAll(r'^', r'\textasciicircum{}');
+  }
+
+  static String _escapeMarkdownText(String text) {
+    return text
+        .replaceAll(r'%', r'\%')
+        .replaceAll(r'&', r'\&')
+        .replaceAll(r'#', r'\#')
+        .replaceAll(r'_', r'\_')
+        .replaceAll(r'{', r'\{')
+        .replaceAll(r'}', r'\}');
+  }
+
   static String convertToLatex(String markdownContent) {
-    List<String> lines = markdownContent.split('\n');
+    final mathBlocks = <String>[];
+    final mathInlines = <String>[];
+
+    // Extract block math ($$...$$)
+    String text = markdownContent.replaceAllMapped(
+      RegExp(r'\$\$(.+?)\$\$', dotAll: true),
+      (m) {
+        mathBlocks.add(m.group(1)!);
+        return '@@@MATHBLOCK${mathBlocks.length - 1}@@@';
+      },
+    );
+
+    // Extract inline math ($...$)
+    text = text.replaceAllMapped(
+      RegExp(r'\$([^\$\n]+?)\$'),
+      (m) {
+        mathInlines.add(m.group(1)!);
+        return '@@@MATHINLINE${mathInlines.length - 1}@@@';
+      },
+    );
+
+    List<String> lines = text.split('\n');
     List<String> resultLines = [];
     bool inList = false;
 
@@ -15,7 +61,7 @@ class LatexExportService {
           resultLines.add('\\begin{itemize}');
           inList = true;
         }
-        resultLines.add('  \\item ${trimmed.substring(2)}');
+        resultLines.add('  \\item ${_escapeMarkdownText(trimmed.substring(2))}');
       } else {
         if (inList) {
           resultLines.add('\\end{itemize}');
@@ -24,12 +70,12 @@ class LatexExportService {
 
         // Başlıklar
         if (trimmed.startsWith('# ')) {
-          resultLines.add('\\section{${trimmed.substring(2)}}');
+          resultLines.add('\\section{${_escapeMarkdownText(trimmed.substring(2))}}');
         } else if (trimmed.startsWith('## ')) {
-          resultLines.add('\\subsection{${trimmed.substring(3)}}');
+          resultLines.add('\\subsection{${_escapeMarkdownText(trimmed.substring(3))}}');
         } else if (trimmed.startsWith('### ')) {
-          resultLines.add('\\subsubsection{${trimmed.substring(4)}}');
-        } 
+          resultLines.add('\\subsubsection{${_escapeMarkdownText(trimmed.substring(4))}}');
+        }
         // Kod Blokları
         else if (trimmed.startsWith('```')) {
           resultLines.add('\\begin{verbatim}');
@@ -43,37 +89,62 @@ class LatexExportService {
         // Alıntılar
         else if (trimmed.startsWith('> ')) {
           resultLines.add('\\begin{quote}');
-          resultLines.add(trimmed.substring(2));
+          resultLines.add(_escapeMarkdownText(trimmed.substring(2)));
           resultLines.add('\\end{quote}');
         }
         // Standart Paragraf
         else if (trimmed.isNotEmpty) {
-          resultLines.add(trimmed);
+          resultLines.add(_escapeMarkdownText(trimmed));
         } else {
           resultLines.add(''); // Boş satır
         }
       }
     }
-    
+
     if (inList) resultLines.add('\\end{itemize}');
 
     String combined = resultLines.join('\n');
 
     // Satır içi formatlamalar (Inline)
-    combined = combined.replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => '\\textbf{${m.group(1)}}');
-    combined = combined.replaceAllMapped(RegExp(r'\*(.+?)\*'), (m) => '\\textit{${m.group(1)}}');
-    combined = combined.replaceAllMapped(RegExp(r'`(.+?)`'), (m) => '\\texttt{${m.group(1)}}');
-    
-    // Matematik
-    combined = combined.replaceAllMapped(RegExp(r'\$\$(.+?)\$\$', dotAll: true), (m) => '\\[ ${m.group(1)} \\]');
-    combined = combined.replaceAllMapped(RegExp(r'\$(.+?)\$'), (m) => '\\( ${m.group(1)} \\)');
+    combined = combined.replaceAllMapped(
+      RegExp(r'\*\*(.+?)\*\*'),
+      (m) => '\\textbf{${m.group(1)}}',
+    );
+    combined = combined.replaceAllMapped(
+      RegExp(r'\*(.+?)\*'),
+      (m) => '\\textit{${m.group(1)}}',
+    );
+    combined = combined.replaceAllMapped(
+      RegExp(r'`(.+?)`'),
+      (m) => '\\texttt{${m.group(1)}}',
+    );
+
+    // Matematik yerleştirme
+    for (int idx = 0; idx < mathBlocks.length; idx++) {
+      combined = combined.replaceAll(
+        '@@@MATHBLOCK$idx@@@',
+        '\\[ ${mathBlocks[idx]} \\]',
+      );
+    }
+    for (int idx = 0; idx < mathInlines.length; idx++) {
+      combined = combined.replaceAll(
+        '@@@MATHINLINE$idx@@@',
+        '\\( ${mathInlines[idx]} \\)',
+      );
+    }
 
     return combined;
   }
 
-  static String generateLatexDocument({required String title, required String content, String author = 'GümüşNot'}) {
+  static String generateLatexDocument({
+    required String title,
+    required String content,
+    String author = 'GümüşNot',
+  }) {
+    final escapedTitle = escapeLatexText(title);
+    final escapedAuthor = escapeLatexText(author);
     final convertedContent = convertToLatex(content);
-    
+
     return '''
 \\documentclass[12pt,a4paper]{article}
 \\usepackage[utf8]{inputenc}
@@ -88,8 +159,8 @@ class LatexExportService {
 
 \\geometry{a4paper, margin=1in}
 
-\\title{$title}
-\\author{$author}
+\\title{$escapedTitle}
+\\author{$escapedAuthor}
 \\date{\\today}
 
 \\begin{document}
@@ -104,8 +175,9 @@ $convertedContent
   }
 
   static String generateBeamerPresentation(String title, String content) {
+    final escapedTitle = escapeLatexText(title);
     final convertedContent = convertToLatex(content);
-    
+
     return '''
 \\documentclass[12pt]{beamer}
 \\usepackage[utf8]{inputenc}
@@ -114,7 +186,7 @@ $convertedContent
 \\usepackage{amsmath, amsfonts, amssymb}
 
 \\usetheme{Madrid}
-\\title{$title}
+\\title{$escapedTitle}
 \\author{GümüşNot}
 
 \\begin{document}
@@ -129,16 +201,18 @@ $convertedContent
   }
 
   static String generateLatexReport(String title, String author, String content) {
+    final escapedTitle = escapeLatexText(title);
+    final escapedAuthor = escapeLatexText(author);
     final convertedContent = convertToLatex(content);
-    
+
     return '''
 \\documentclass{article}
 \\usepackage[utf8]{inputenc}
 \\usepackage{geometry}
 \\geometry{a4paper, margin=1in}
 
-\\title{$title}
-\\author{$author}
+\\title{$escapedTitle}
+\\author{$escapedAuthor}
 \\date{\\today}
 
 \\begin{document}

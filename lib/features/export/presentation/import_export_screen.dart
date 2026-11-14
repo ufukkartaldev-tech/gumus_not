@@ -319,7 +319,8 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
 
 ${note.content}
 ''';
-      archive.addFile(ArchiveFile(fileName, content.length, content.codeUnits));
+      final bytes = utf8.encode(content);
+      archive.addFile(ArchiveFile(fileName, bytes.length, bytes));
     }
     
     final zipData = ZipEncoder().encode(archive);
@@ -333,7 +334,8 @@ ${note.content}
     // Add notes as JSON
     final notesData = notes.map((note) => note.toMap()).toList();
     final jsonString = const JsonEncoder.withIndent('  ').convert(notesData);
-    archive.addFile(ArchiveFile('notes.json', jsonString.length, jsonString.codeUnits));
+    final jsonBytes = utf8.encode(jsonString);
+    archive.addFile(ArchiveFile('notes.json', jsonBytes.length, jsonBytes));
     
     // Add individual markdown files
     for (final note in notes) {
@@ -348,12 +350,24 @@ ${note.content}
 
 ${note.content}
 ''';
-      archive.addFile(ArchiveFile(fileName, content.length, content.codeUnits));
+      final bytes = utf8.encode(content);
+      archive.addFile(ArchiveFile(fileName, bytes.length, bytes));
     }
     
     final zipData = ZipEncoder().encode(archive);
     final fileName = 'notes_archive_export_${DateTime.now().millisecondsSinceEpoch}.zip';
     await _saveFile(fileName, zipData!);
+  }
+
+  Future<List<int>?> _readFileBytes(PlatformFile file) async {
+    if (file.bytes != null) return file.bytes;
+    if (file.path != null && file.path!.isNotEmpty) {
+      final diskFile = File(file.path!);
+      if (await diskFile.exists()) {
+        return await diskFile.readAsBytes();
+      }
+    }
+    return null;
   }
 
   Future<void> _importFromJson() async {
@@ -363,13 +377,16 @@ ${note.content}
       allowedExtensions: ['json'],
     );
 
-    if (result != null && result.files.single.bytes != null) {
-      final jsonString = utf8.decode(result.files.single.bytes!);
-      final List<dynamic> data = json.decode(jsonString);
-      
-      for (final item in data) {
-        final note = Note.fromMap(item as Map<String, dynamic>);
-        await noteProvider.addNote(note);
+    if (result != null && result.files.isNotEmpty) {
+      final fileBytes = await _readFileBytes(result.files.single);
+      if (fileBytes != null) {
+        final jsonString = utf8.decode(fileBytes);
+        final List<dynamic> data = json.decode(jsonString);
+        
+        for (final item in data) {
+          final note = Note.fromMap(item as Map<String, dynamic>);
+          await noteProvider.addNote(note);
+        }
       }
     }
   }
@@ -384,8 +401,9 @@ ${note.content}
 
     if (result != null) {
       for (final file in result.files) {
-        if (file.bytes != null) {
-          final content = utf8.decode(file.bytes!);
+        final fileBytes = await _readFileBytes(file);
+        if (fileBytes != null) {
+          final content = utf8.decode(fileBytes);
           final lines = content.split('\n');
           
           String title = file.name.replaceAll(RegExp(r'\.(md|markdown)$'), '');
@@ -417,20 +435,22 @@ ${note.content}
       allowedExtensions: ['zip'],
     );
 
-    if (result != null && result.files.single.bytes != null) {
-      final bytes = result.files.single.bytes!;
-      final archive = ZipDecoder().decodeBytes(bytes);
-      
-      for (final file in archive) {
-        if (file.name == 'notes.json') {
-          final jsonString = utf8.decode(file.content as List<int>);
-          final List<dynamic> data = json.decode(jsonString);
-          
-          for (final item in data) {
-            final note = Note.fromMap(item as Map<String, dynamic>);
-            await noteProvider.addNote(note);
+    if (result != null && result.files.isNotEmpty) {
+      final bytes = await _readFileBytes(result.files.single);
+      if (bytes != null) {
+        final archive = ZipDecoder().decodeBytes(bytes);
+        
+        for (final file in archive) {
+          if (file.name == 'notes.json') {
+            final jsonString = utf8.decode(file.content as List<int>);
+            final List<dynamic> data = json.decode(jsonString);
+            
+            for (final item in data) {
+              final note = Note.fromMap(item as Map<String, dynamic>);
+              await noteProvider.addNote(note);
+            }
+            break;
           }
-          break;
         }
       }
     }

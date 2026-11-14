@@ -86,5 +86,17 @@ void main() {
       expect(doc, contains('\\section{Giriş}'));
       expect(doc, contains('\\end{document}'));
     });
+
+    test('escapes special characters in title, author, and section headers', () {
+      final doc = LatexExportService.generateLatexDocument(
+        title: 'Mali Rapor: Q1_Gelir %10 & Kâr #1 {Draft}',
+        content: '# Bölüm: 2026_Hedefler %50 & Bütçe',
+        author: 'Finans_Ekibi & Danışmanlık',
+      );
+
+      expect(doc, contains('\\title{Mali Rapor: Q1\\_Gelir \\%10 \\& Kâr \\#1 \\{Draft\\}}'));
+      expect(doc, contains('\\author{Finans\\_Ekibi \\& Danışmanlık}'));
+      expect(doc, contains('\\section{Bölüm: 2026\\_Hedefler \\%50 \\& Bütçe}'));
+    });
   });
 }
