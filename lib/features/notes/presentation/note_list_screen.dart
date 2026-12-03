@@ -775,7 +775,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
         var notes = noteProvider.searchResults;
 
         if (_selectedTag.isNotEmpty) {
-          notes = notes.where((n) => n.tags.contains(_selectedTag)).toList();
+          notes = notes.where((n) => n.allTags.contains(_selectedTag)).toList();
         }
 
         if (_selectedFolder.isNotEmpty) {

@@ -125,7 +125,7 @@ class SearchService {
       }
 
       // 2. ETİKET KONTROLLERİ
-      final rawTags = note.tags;
+      final rawTags = note.allTags;
       for (int t = 0; t < rawTags.length; t++) {
         final tag = rawTags[t].toLowerCase();
         if (tag == normalizedQuery) {

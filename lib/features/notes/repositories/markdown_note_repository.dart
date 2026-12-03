@@ -603,7 +603,7 @@ class MarkdownNoteRepository implements NoteRepository {
     return allNotes
         .where((note) =>
             note.title.toLowerCase().contains(q) ||
-            note.tags.any((tag) => tag.toLowerCase().contains(q)) ||
+            note.allTags.any((tag) => tag.toLowerCase().contains(q)) ||
             (!note.isEncrypted && note.content.toLowerCase().contains(q)))
         .toList();
   }
@@ -713,7 +713,7 @@ class MarkdownNoteRepository implements NoteRepository {
   @override
   Future<List<Note>> getNotesByTag(String tag) async {
     final allNotes = await getAllNotes();
-    return allNotes.where((note) => note.tags.contains(tag)).toList();
+    return allNotes.where((note) => note.allTags.contains(tag)).toList();
   }
 
   @override
@@ -721,7 +721,7 @@ class MarkdownNoteRepository implements NoteRepository {
     final allNotes = await getAllNotes();
     final frequency = <String, int>{};
     for (final note in allNotes) {
-      for (final tag in note.tags) {
+      for (final tag in note.allTags) {
         frequency[tag] = (frequency[tag] ?? 0) + 1;
       }
     }

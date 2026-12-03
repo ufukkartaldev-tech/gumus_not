@@ -62,5 +62,41 @@ Bugün #flutter ve #geliştirici üzerine çalıştık. #algoritma_101 harikayd�
       expect(tags, isNot(contains('bu')));
       expect(tags, isNot(contains('etiket')));
     });
+
+    test('extractHashtags ignores fenced code blocks and inline code', () {
+      const markdown = '''
+Gerçek #proje etiketi.
+```python
+# yorum satırı #kod_etiketi
+print("#string")
+```
+~~~bash
+echo #tilde_blok
+~~~
+Satır içi `#inline_kod` ve ``çift `#ters` tırnak`` dışında #sonra var.
+````md
+```
+#ic_ice_blok
+```
+````
+Kapanıştan sonra #kapanis.
+''';
+
+      final tags = MarkdownCleaner.extractHashtags(markdown);
+
+      expect(tags, ['proje', 'sonra', 'kapanis']);
+    });
+
+    test('extractHashtags treats an unclosed fence as code until the end', () {
+      const markdown = 'Önce #once\n```\n#acik_blok\nhâlâ #kod';
+
+      expect(MarkdownCleaner.extractHashtags(markdown), ['once']);
+    });
+
+    test('extractHashtags lower-cases and de-duplicates tags', () {
+      const markdown = '#Flutter ve #flutter, sonra #FLUTTER.\r\n#Dart';
+
+      expect(MarkdownCleaner.extractHashtags(markdown), ['flutter', 'dart']);
+    });
   });
 }

@@ -420,5 +420,37 @@ $body''');
       expect(links.map((l) => l.targetNoteId), [targetId]);
     });
   });
+
+  group('MarkdownNoteRepository inline hashtags', () {
+    test('tag queries include inline hashtags but never persist them', () async {
+      final inlineId = await repository.addNote(
+        note(title: 'Satır İçi', content: 'Notlar #proje\n```\n#kod\n```'),
+      );
+      final bothId = await repository.addNote(
+        note(title: 'İkisi', content: 'Yine #test ve #proje'),
+      );
+
+      final byTag = await repository.getNotesByTag('proje');
+      expect(byTag.map((n) => n.id).toSet(), {inlineId, bothId});
+      expect(await repository.getNotesByTag('kod'), isEmpty);
+
+      final frequency = await repository.getTagFrequency();
+      expect(frequency['proje'], 2);
+      // 'test' is both a frontmatter and an inline tag: counted once per note.
+      expect(frequency['test'], 2);
+      expect(frequency.containsKey('kod'), isFalse);
+
+      expect(
+        (await repository.searchNotes('proje')).map((n) => n.id).toSet(),
+        {inlineId, bothId},
+      );
+
+      // The frontmatter on disk still only holds the explicit tags.
+      final raw = storedFileByTitle('Satır İçi.md');
+      final frontmatter = raw.substring(0, raw.indexOf('---', 3));
+      expect(frontmatter, contains('test'));
+      expect(frontmatter, isNot(contains('proje')));
+    });
+  });
 }
 

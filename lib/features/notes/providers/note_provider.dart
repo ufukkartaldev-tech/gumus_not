@@ -68,7 +68,7 @@ class NoteProvider with ChangeNotifier {
     if (_cachedTagFrequency != null) return _cachedTagFrequency!;
     final Map<String, int> frequency = {};
     for (final note in _notes) {
-      for (final tag in note.tags) {
+      for (final tag in note.allTags) {
         frequency[tag] = (frequency[tag] ?? 0) + 1;
       }
     }
@@ -292,7 +292,7 @@ class NoteProvider with ChangeNotifier {
 
   /// Get notes by tag (from local cache)
   List<Note> getNotesByTag(String tag) {
-    return _notes.where((note) => note.tags.contains(tag)).toList();
+    return _notes.where((note) => note.allTags.contains(tag)).toList();
   }
 
   /// Get linked notes (notes that this note links to)
@@ -328,7 +328,7 @@ class NoteProvider with ChangeNotifier {
       if (_selectedFolder != null) {
         _searchResults = _notes.where((n) => n.folderName == _selectedFolder).toList();
       } else if (_selectedTag != null) {
-        _searchResults = _notes.where((n) => n.tags.contains(_selectedTag!)).toList();
+        _searchResults = _notes.where((n) => n.allTags.contains(_selectedTag!)).toList();
       } else {
         _searchResults = _notes;
       }
@@ -340,7 +340,7 @@ class NoteProvider with ChangeNotifier {
       if (_selectedFolder != null) {
         _searchResults = _searchResults.where((n) => n.folderName == _selectedFolder).toList();
       } else if (_selectedTag != null) {
-        _searchResults = _searchResults.where((n) => n.tags.contains(_selectedTag!)).toList();
+        _searchResults = _searchResults.where((n) => n.allTags.contains(_selectedTag!)).toList();
       }
     }
   }

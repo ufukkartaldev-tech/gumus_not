@@ -81,4 +81,58 @@ void main() {
       expect(updatedNote.folderName, 'Genel');
     });
   });
+
+  group('Note inline hashtag tags', () {
+    Note build({
+      String content = '',
+      List<String> tags = const [],
+      bool isEncrypted = false,
+    }) =>
+        Note(
+          title: 'Etiketli',
+          content: content,
+          createdAt: 0,
+          updatedAt: 0,
+          tags: tags,
+          isEncrypted: isEncrypted,
+        );
+
+    test('allTags merges frontmatter and inline tags without duplicates', () {
+      final note = build(
+        tags: ['Flutter', 'iş'],
+        content: 'Bugün #flutter ve #dart çalıştım. Yine #dart.',
+      );
+
+      expect(note.inlineTags, ['flutter', 'dart']);
+      expect(note.allTags, ['Flutter', 'iş', 'dart']);
+      // Frontmatter tags stay untouched so inline tags are never persisted.
+      expect(note.tags, ['Flutter', 'iş']);
+    });
+
+    test('hashtags inside code blocks are not tags', () {
+      final note = build(content: '#gercek\n```\n#kod\n```\n`#satir_ici`');
+
+      expect(note.allTags, ['gercek']);
+    });
+
+    test('encrypted notes expose only frontmatter tags', () {
+      final note = build(
+        tags: ['kasa'],
+        content: 'eski düz metin #gizli',
+        isEncrypted: true,
+      );
+
+      expect(note.inlineTags, isEmpty);
+      expect(note.allTags, ['kasa']);
+    });
+
+    test('inline tags follow content changes', () {
+      final note = build(content: '#ilk');
+      expect(note.inlineTags, ['ilk']);
+
+      note.content = '#ikinci';
+      expect(note.inlineTags, ['ikinci']);
+      expect(note.copyWith(content: '#ucuncu').allTags, ['ucuncu']);
+    });
+  });
 }

@@ -124,24 +124,50 @@ class MarkdownCleaner {
     return joined.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
+  static final RegExp _hashtagPattern = RegExp(
+    r'(?:^|[^\w#])#([a-zA-Z0-9_ğüşıöçĞÜŞİÖÇ]+)',
+    caseSensitive: false,
+  );
+  static final RegExp _headingPattern = RegExp(r'^#+\s+');
+  static final RegExp _fencePattern = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+  static final RegExp _inlineCodePattern = RegExp(r'(`+).*?\1');
+
   /// Extracts standalone hashtag topics (e.g. #flutter, #dev) from [markdown],
-  /// ignoring markdown heading hashtags (# Title).
+  /// ignoring markdown heading hashtags (# Title) and anything inside fenced
+  /// code blocks (```` ``` ```` / `~~~`) or inline code spans (`` `#x` ``).
+  ///
+  /// Returned tags are lower-cased and de-duplicated in order of appearance.
   static List<String> extractHashtags(String markdown) {
     final tags = <String>{};
-    final regex = RegExp(
-      r'(?:^|[^\w#])#([a-zA-Z0-9_ğüşıöçĞÜŞİÖÇ]+)',
-      caseSensitive: false,
-    );
+    String? openFence;
 
     for (final line in markdown.split('\n')) {
-      final trimmed = line.trim();
-      // Skip markdown headings
-      if (RegExp(r'^#+\s+').hasMatch(trimmed)) {
+      final fence = _fencePattern.firstMatch(line);
+      if (openFence != null) {
+        // A closing fence uses the same character, is at least as long as the
+        // opening one, and carries nothing else on the line.
+        final marker = fence?.group(1);
+        if (marker != null &&
+            marker[0] == openFence[0] &&
+            marker.length >= openFence.length &&
+            line.substring(fence!.end).trim().isEmpty) {
+          openFence = null;
+        }
+        continue;
+      }
+      if (fence != null) {
+        openFence = fence.group(1);
         continue;
       }
 
-      final matches = regex.allMatches(trimmed);
-      for (final match in matches) {
+      final trimmed = line.trim();
+      // Skip markdown headings
+      if (_headingPattern.hasMatch(trimmed)) {
+        continue;
+      }
+
+      final withoutCode = trimmed.replaceAll(_inlineCodePattern, ' ');
+      for (final match in _hashtagPattern.allMatches(withoutCode)) {
         final tag = match.group(1);
         if (tag != null && tag.isNotEmpty) {
           tags.add(tag.toLowerCase());

@@ -90,6 +90,10 @@ class Note {
   String folderName; // Folder/category name for organization
   String? emojiIcon; // New field for Notion-like icon
 
+  // Memoized result of [inlineTags], valid while [content] is unchanged.
+  String? _inlineTagsSource;
+  List<String> _inlineTagsCache = const [];
+
   Note({
     this.id,
     required this.title,
@@ -201,6 +205,42 @@ class Note {
       }
     }
     return results;
+  }
+
+  /// `#hashtag` tags written inside the note body (lower-cased, code blocks
+  /// ignored). Encrypted notes expose none, because their body is ciphertext
+  /// or must stay private while locked.
+  ///
+  /// These are derived on read and never persisted to the frontmatter, so
+  /// removing a hashtag from the body also removes the tag.
+  List<String> get inlineTags {
+    if (isEncrypted) return const [];
+    if (!identical(_inlineTagsSource, content)) {
+      _inlineTagsCache =
+          List.unmodifiable(MarkdownCleaner.extractHashtags(content));
+      _inlineTagsSource = content;
+    }
+    return _inlineTagsCache;
+  }
+
+  /// Frontmatter [tags] merged with [inlineTags]. Duplicates are removed
+  /// case-insensitively; the frontmatter spelling wins and comes first.
+  ///
+  /// Use this for reading (filtering, counting, searching, display). Write
+  /// paths must keep editing [tags] so derived tags never leak into storage.
+  List<String> get allTags {
+    final inline = inlineTags;
+    if (inline.isEmpty) return tags;
+
+    final seen = <String>{};
+    final merged = <String>[];
+    for (final tag in [...tags, ...inline]) {
+      final clean = tag.trim();
+      if (clean.isNotEmpty && seen.add(clean.toLowerCase())) {
+        merged.add(clean);
+      }
+    }
+    return merged;
   }
 
   String get excerpt {
