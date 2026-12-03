@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 
@@ -14,22 +13,22 @@ import 'package:connected_notebook/core/storage/note_markdown_codec.dart';
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
 import 'package:connected_notebook/features/export/presentation/latex_export_screen.dart';
 import 'package:connected_notebook/features/export/services/pdf_export_service.dart';
-import 'package:connected_notebook/features/media/services/image_service.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/providers/note_editor_provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/services/emergency_draft_store.dart';
 import 'package:connected_notebook/features/notes/services/voice_note_service.dart';
-import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_ai_sheet.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_app_bar.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_bottom_sheets.dart';
+import 'package:connected_notebook/features/notes/widgets/editor_media_dialogs.dart';
+import 'package:connected_notebook/features/notes/widgets/editor_preview_pane.dart';
+import 'package:connected_notebook/features/notes/widgets/editor_status_bar.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_vault_dialogs.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_vim_handler.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_zen_canvas.dart';
 import 'package:connected_notebook/features/notes/widgets/floating_accessory_bar.dart';
 import 'package:connected_notebook/features/notes/widgets/markdown_live_controller.dart';
-import 'package:connected_notebook/features/notes/widgets/math_markdown_renderer.dart';
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
 import 'package:connected_notebook/features/tools/widgets/cross_reference_tracker.dart';
 import 'package:connected_notebook/features/tools/widgets/pomodoro_timer.dart';
@@ -595,57 +594,11 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   }
 
   Future<void> _pickImage() async {
-    final source = await showDialog<ImageSource>(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Görsel Ekle'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_rounded, color: Colors.blue),
-              title: const Text('Galeriden Seç'),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
-            ),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_rounded, color: Colors.green),
-              title: const Text('Kamera ile Çek'),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (source == null || !mounted) return;
-
     try {
-      // Resolve everything that needs `context` before the first await.
-      final imageService = context.read<ImageService>();
-      final notesDirectoryPath =
-          context.read<WorkspaceService?>()?.cachedWorkspacePath;
-
-      String? imagePath;
-      if (source == ImageSource.gallery) {
-        imagePath = await imageService.pickImageFromGallery();
-      } else {
-        imagePath = await imageService.pickImageFromCamera();
-      }
-
-      if (imagePath != null) {
-        // Store a workspace-relative reference so the note stays portable and
-        // backups keep working; legacy absolute paths still render.
-        final reference = ImageService.markdownReferenceFor(
-          imagePath,
-          notesDirectoryPath: notesDirectoryPath,
-        );
-        final markdownImage =
-            '![Görsel ${DateTime.now().toString().substring(0, 10)}]($reference)';
+      final markdownImage =
+          await EditorMediaDialogs.pickAndFormatMarkdownImage(context);
+      if (markdownImage != null) {
         _insertTextAtCursor('\n$markdownImage\n');
-
         if (mounted) {
           _showSuccess('Görsel başarıyla eklendi');
         }
@@ -983,35 +936,10 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   }
 
   Widget _buildPreview() {
-    return Container(
-      color: Colors.transparent,
-      margin: const EdgeInsets.symmetric(horizontal: 28),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 24),
-            if (_emojiIcon != null) ...[
-              Text(_emojiIcon!, style: const TextStyle(fontSize: 64)),
-              const SizedBox(height: 8),
-            ],
-            Text(
-              _titleController.text.isEmpty ? 'Başlıksız Not' : _titleController.text,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 32,
-                    letterSpacing: -0.6,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            MathMarkdownRenderer(
-              data: _contentController.text,
-              selectable: true,
-            ),
-            const SizedBox(height: 100),
-          ],
-        ),
-      ),
+    return EditorPreviewPane(
+      title: _titleController.text,
+      content: _contentController.text,
+      emojiIcon: _emojiIcon,
     );
   }
 
@@ -1248,79 +1176,10 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   }
 
   Widget _buildEditorStatusBar(ThemeData theme) {
-    final text = _contentController.text;
-    final wordCount = text.trim().isEmpty ? 0 : text.trim().split(RegExp(r'\s+')).length;
-    final charCount = text.length;
-    final readingTime = (wordCount / 200).ceil();
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: (isDark ? const Color(0xFF1E1F24) : Colors.white).withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: isDark ? 0.15 : 0.25),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_isEncrypted) ...[
-            Icon(
-              _isUnlocked ? Icons.lock_open_rounded : Icons.lock_rounded,
-              size: 13,
-              color: Colors.orange,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              _isUnlocked ? 'Kasa Açık' : 'Kilitli',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Colors.orange,
-              ),
-            ),
-            Container(
-              height: 10,
-              width: 1,
-              color: theme.dividerColor.withValues(alpha: 0.3),
-              margin: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-          ],
-          Text(
-            '$wordCount kelime  •  $charCount karakter',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-            ),
-          ),
-          if (wordCount >= 60) ...[
-            Container(
-              height: 10,
-              width: 1,
-              color: theme.dividerColor.withValues(alpha: 0.3),
-              margin: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            Text(
-              '~$readingTime dk okuma',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-              ),
-            ),
-          ],
-        ],
-      ),
+    return EditorStatusBar(
+      content: _contentController.text,
+      isEncrypted: _isEncrypted,
+      isUnlocked: _isUnlocked,
     );
   }
 }
