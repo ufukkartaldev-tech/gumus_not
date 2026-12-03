@@ -279,6 +279,28 @@ class GitSyncService {
     });
   }
 
+  Future<String?> getNoteContentAtCommit(
+    String fileName,
+    String commitHash,
+  ) async {
+    return _synchronized(() async {
+      try {
+        final path = await getRepoPath();
+        final result = await Process.run(
+          'git',
+          ['show', '$commitHash:$fileName'],
+          workingDirectory: path,
+        );
+        if (result.exitCode == 0) {
+          return result.stdout.toString();
+        }
+      } catch (e) {
+        debugPrint('Git show file at commit error: $e');
+      }
+      return null;
+    });
+  }
+
   void dispose() {
     _debounceTimer?.cancel();
   }

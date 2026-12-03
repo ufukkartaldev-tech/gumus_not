@@ -32,6 +32,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onTogglePomodoro;
   final VoidCallback onToggleBacklinks;
   final VoidCallback? onToggleOutline;
+  final VoidCallback? onShowHistory;
   final VoidCallback onExportPdf;
   final VoidCallback onExportLatex;
   final VoidCallback onShare;
@@ -67,6 +68,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onTogglePomodoro,
     required this.onToggleBacklinks,
     this.onToggleOutline,
+    this.onShowHistory,
     required this.onExportPdf,
     required this.onExportLatex,
     required this.onShare,
@@ -197,6 +199,9 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
               case 'outline':
                 onToggleOutline?.call();
                 break;
+              case 'history':
+                onShowHistory?.call();
+                break;
               case 'pdf':
                 onExportPdf();
                 break;
@@ -264,6 +269,17 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
                     ),
                     const SizedBox(width: 12),
                     Text(isOutlineVisible ? 'İçindekileri Gizle' : 'İçindekiler (Outline)'),
+                  ],
+                ),
+              ),
+            if (onShowHistory != null)
+              const PopupMenuItem(
+                value: 'history',
+                child: Row(
+                  children: [
+                    Icon(Icons.history_rounded, size: 20),
+                    SizedBox(width: 12),
+                    Text('Sürüm Geçmişi (Git)'),
                   ],
                 ),
               ),

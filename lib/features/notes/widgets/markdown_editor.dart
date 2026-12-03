@@ -14,6 +14,7 @@ import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
 import 'package:connected_notebook/features/export/presentation/latex_export_screen.dart';
 import 'package:connected_notebook/features/export/services/pdf_export_service.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
+import 'package:connected_notebook/features/notes/presentation/note_history_screen.dart';
 import 'package:connected_notebook/features/notes/providers/note_editor_provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/services/emergency_draft_store.dart';
@@ -977,6 +978,30 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     );
   }
 
+  Future<void> _openNoteHistory() async {
+    final title = _titleController.text.trim().isNotEmpty
+        ? _titleController.text.trim()
+        : (widget.note?.title ?? 'Adsız Not');
+    final fileName = NoteMarkdownCodec.fileNameForTitle(title);
+    final restoredContent = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => NoteHistoryScreen(
+          noteTitle: title,
+          fileName: fileName,
+        ),
+      ),
+    );
+    if (restoredContent != null && mounted) {
+      setState(() {
+        _contentController.text = restoredContent;
+        _isDirty = true;
+      });
+      _scheduleEmergencyDraft();
+      _scheduleAutoSave();
+      _showSuccess('Seçilen sürüm editöre geri yüklendi');
+    }
+  }
+
   Widget _buildPreview() {
     return EditorPreviewPane(
       title: _titleController.text,
@@ -1120,6 +1145,10 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                 onTogglePomodoro: () => setState(() => _isPomodoroVisible = !_isPomodoroVisible),
                 onToggleBacklinks: () => setState(() => _isCrossReferenceVisible = !_isCrossReferenceVisible),
                 onToggleOutline: () => setState(() => _isOutlineVisible = !_isOutlineVisible),
+                onShowHistory: (widget.note != null || _persistedNoteId != null) &&
+                        !_isEncrypted
+                    ? _openNoteHistory
+                    : null,
                 onExportPdf: _exportToPdf,
                 onExportLatex: () {
                   Navigator.of(context).push(
