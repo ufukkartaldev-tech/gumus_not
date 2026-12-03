@@ -98,5 +98,30 @@ Kapanıştan sonra #kapanis.
 
       expect(MarkdownCleaner.extractHashtags(markdown), ['flutter', 'dart']);
     });
+
+    test('extractHashtags ignores URL anchors and markdown link targets', () {
+      const markdown = '''
+Bkz: https://example.com/docs/#bolum ve http://localhost:8080/app#rota
+Ayrıca www.ornek.com/sayfa#kisim ve <https://ornek.com/#ic_baglanti>
+Markdown linkleri: [Bölüm](https://example.com/#hedef) ve [İç link](#yerel_capa)
+Gerçek etiketler: #gercek ve #dokuman
+''';
+
+      final tags = MarkdownCleaner.extractHashtags(markdown);
+
+      expect(tags, ['gercek', 'dokuman']);
+    });
+
+    test('extractHashtags ignores heading anchors inside wikilinks', () {
+      const markdown = '''
+Aynı not içi: [[#Giriş]] ve [[#Alt Başlık|Özet]]
+Başka nota: [[Mimari Notu#Veri Katmanı]] ve [[Mimari Notu#Önbellek|Cache]]
+[[Normal Not]] #gecerli_etiket
+''';
+
+      final tags = MarkdownCleaner.extractHashtags(markdown);
+
+      expect(tags, ['gecerli_etiket']);
+    });
   });
 }

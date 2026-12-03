@@ -131,10 +131,18 @@ class MarkdownCleaner {
   static final RegExp _headingPattern = RegExp(r'^#+\s+');
   static final RegExp _fencePattern = RegExp(r'^ {0,3}(`{3,}|~{3,})');
   static final RegExp _inlineCodePattern = RegExp(r'(`+).*?\1');
+  static final RegExp _wikiLinkPattern = RegExp(r'\[\[[^\[\]]+\]\]');
+  static final RegExp _markdownLinkTargetPattern = RegExp(r'\]\([^\)]*\)');
+  static final RegExp _urlPattern = RegExp(
+    r'(?:https?|ftp)://[^\s<>\)\]]+|www\.[^\s<>\)\]]+',
+    caseSensitive: false,
+  );
 
   /// Extracts standalone hashtag topics (e.g. #flutter, #dev) from [markdown],
-  /// ignoring markdown heading hashtags (# Title) and anything inside fenced
-  /// code blocks (```` ``` ```` / `~~~`) or inline code spans (`` `#x` ``).
+  /// ignoring markdown heading hashtags (# Title), fenced code blocks
+  /// (```` ``` ```` / `~~~`), inline code spans (`` `#x` ``), wikilinks
+  /// (`[[#Başlık]]`, `[[Not#Başlık]]`), and URL/link anchors
+  /// (`https://.../#bolum`, `[metin](#bolum)`).
   ///
   /// Returned tags are lower-cased and de-duplicated in order of appearance.
   static List<String> extractHashtags(String markdown) {
@@ -166,8 +174,12 @@ class MarkdownCleaner {
         continue;
       }
 
-      final withoutCode = trimmed.replaceAll(_inlineCodePattern, ' ');
-      for (final match in _hashtagPattern.allMatches(withoutCode)) {
+      final sanitized = trimmed
+          .replaceAll(_inlineCodePattern, ' ')
+          .replaceAll(_wikiLinkPattern, ' ')
+          .replaceAll(_markdownLinkTargetPattern, '] ')
+          .replaceAll(_urlPattern, ' ');
+      for (final match in _hashtagPattern.allMatches(sanitized)) {
         final tag = match.group(1);
         if (tag != null && tag.isNotEmpty) {
           tags.add(tag.toLowerCase());
