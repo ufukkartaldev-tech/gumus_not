@@ -52,8 +52,8 @@ Backlinks are never persisted; they are derived from note content on every query
 
 ### Tag Resolution Rules
 * `Note.tags` holds the explicit tags stored in the YAML frontmatter; all write paths (editor tag chips, tag management, the `sabit` pin flag) edit this list only.
-* `Note.inlineTags` derives `#hashtag` tags from the note body via `MarkdownCleaner.extractHashtags` (lower-cased; headings, fenced code blocks and inline code are ignored; empty for encrypted notes). They are never written to the frontmatter.
-* `Note.allTags` merges both lists, removing duplicates case-insensitively (frontmatter spelling wins). Read paths such as tag frequency, tag filtering, `getNotesByTag`, and search use `allTags`.
+* `Note.inlineTags` derives `#hashtag` tags from the note body via `MarkdownCleaner.extractHashtags` (lower-cased; headings, fenced code blocks, inline code, wikilinks, and URL/link anchors are ignored; empty for encrypted notes). They are never written to the frontmatter.
+* `Note.allTags` merges both lists, removing duplicates case-insensitively (frontmatter spelling wins). Read and display paths such as tag frequency, tag filtering, `getNotesByTag`, search, `NoteCard`, and `DesktopNoteTile` use `allTags`.
 
 ### 3. State Management & Dependency Injection
 * **`NoteProvider`** (`providers/note_provider.dart`): Coordinates UI state, folder/tag filtering, search results, and reactive workspace updates.

@@ -458,7 +458,7 @@ class _NoteCardState extends State<NoteCard>
   }
 
   bool _hasAnyBadges() {
-    if (widget.note.tags.any((t) => t != 'sabit' && t.trim().isNotEmpty)) {
+    if (widget.note.allTags.any((t) => t != 'sabit' && t.trim().isNotEmpty)) {
       return true;
     }
     if (widget.note.folderName.isNotEmpty && widget.note.folderName != 'Genel') {
@@ -469,7 +469,7 @@ class _NoteCardState extends State<NoteCard>
 
   List<String> _getAllTags() {
     final tagsSet = <String>{};
-    for (final t in widget.note.tags) {
+    for (final t in widget.note.allTags) {
       if (t != 'sabit' && t.trim().isNotEmpty) {
         tagsSet.add(t.trim());
       }

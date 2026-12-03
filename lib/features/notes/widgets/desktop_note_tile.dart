@@ -178,7 +178,7 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
     final isEncrypted = widget.note.isEncrypted;
 
     // Filter out internal tags
-    final displayTags = widget.note.tags
+    final displayTags = widget.note.allTags
         .where((t) => t != 'sabit' && !t.startsWith('mood:'))
         .take(2)
         .toList();
