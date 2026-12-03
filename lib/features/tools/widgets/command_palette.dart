@@ -76,6 +76,7 @@ class _CommandPaletteState extends State<CommandPalette> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _selectedItemKey = GlobalKey();
 
   String _query = '';
   String _selectedCategoryFilter = 'Tümü'; // 'Tümü', 'Komutlar', 'Notlar'
@@ -129,14 +130,33 @@ class _CommandPaletteState extends State<CommandPalette> {
   }
 
   void _scrollToSelected() {
-    if (!_scrollController.hasClients) return;
-    const itemHeight = 56.0;
-    final targetOffset = _selectedIndex * itemHeight;
-    _scrollController.animateTo(
-      targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 100),
-      curve: Curves.easeOut,
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final selectedCtx = _selectedItemKey.currentContext;
+      if (selectedCtx != null) {
+        Scrollable.ensureVisible(
+          selectedCtx,
+          duration: const Duration(milliseconds: 100),
+          curve: Curves.easeOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+        return;
+      }
+      if (!_scrollController.hasClients) return;
+      final items = _getCurrentItems();
+      var headerCount = 0;
+      for (var i = 0; i <= _selectedIndex && i < items.length; i++) {
+        if (i == 0 || items[i - 1].category != items[i].category) {
+          headerCount++;
+        }
+      }
+      final targetOffset = (_selectedIndex * 56.0) + (headerCount * 28.0);
+      _scrollController.animateTo(
+        targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 100),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   List<PaletteItem> _getCurrentItems() {
@@ -775,6 +795,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     final accent = item.iconColor ?? theme.colorScheme.primary;
 
     return Container(
+      key: isSelected ? _selectedItemKey : null,
       margin: const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
         color: isSelected

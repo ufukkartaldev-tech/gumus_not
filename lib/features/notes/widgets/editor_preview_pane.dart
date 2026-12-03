@@ -16,9 +16,11 @@ class EditorPreviewPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final horizontalPadding =
+        MediaQuery.of(context).size.width < 480 ? 16.0 : 28.0;
     return Container(
       color: Colors.transparent,
-      margin: const EdgeInsets.symmetric(horizontal: 28),
+      margin: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

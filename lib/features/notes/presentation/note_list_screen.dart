@@ -212,19 +212,12 @@ class _NoteListScreenState extends State<NoteListScreen> {
           Expanded(child: _buildNoteList()),
         ],
       ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-
-          const SizedBox(height: 16),
-          CustomFloatingActionButton(
-            onPressed: () => _createNote(),
-            onLongPress: () => _createNote(templateContent: ''),
-            tooltip: 'Yeni Not (Uzun bas: Hızlı Boş Not)',
-            label: const Text('Yeni Not'),
-            icon: const Icon(Icons.add),
-          ),
-        ],
+      floatingActionButton: CustomFloatingActionButton(
+        onPressed: () => _createNote(),
+        onLongPress: () => _createNote(templateContent: ''),
+        tooltip: 'Yeni Not (Uzun bas: Hızlı Boş Not)',
+        label: const Text('Yeni Not'),
+        icon: const Icon(Icons.add),
       ),
     );
   }
@@ -242,10 +235,24 @@ class _NoteListScreenState extends State<NoteListScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. Left Collapsible Sidebar (Slack/Obsidian/VS Code style)
-              if (!_isZenMode) _buildDesktopSidebar(isCollapsed: sidebarCollapsed),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.centerLeft,
+                child: _isZenMode
+                    ? const SizedBox.shrink()
+                    : _buildDesktopSidebar(isCollapsed: sidebarCollapsed),
+              ),
 
-              // 2. Middle Panel: Note List (width ~330px or collapsed strip)
-              if (!_isZenMode) _buildDesktopNoteListPanel(),
+              // 2. Middle Panel: Note List (width ~320px or collapsed strip)
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.centerLeft,
+                child: _isZenMode
+                    ? const SizedBox.shrink()
+                    : _buildDesktopNoteListPanel(),
+              ),
 
               // 3. Right Panel: Wide Editor Workspace
               Expanded(

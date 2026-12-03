@@ -40,6 +40,8 @@ class EditorZenCanvas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final horizontalPadding =
+        MediaQuery.of(context).size.width < 480 ? 16.0 : 28.0;
     final mood = EditorTagAndMoodSheet.findCurrentMood(tags);
     final nonMoodTags = tags.where((t) => !t.startsWith('mood:')).toList();
 
@@ -48,7 +50,12 @@ class EditorZenCanvas extends StatelessWidget {
       children: [
         // Notion-like header: emoji icon + color picker
         Padding(
-          padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            12,
+            horizontalPadding,
+            0,
+          ),
           child: Row(
             children: [
               if (emojiIcon != null)
@@ -86,7 +93,12 @@ class EditorZenCanvas extends StatelessWidget {
 
         // Title Field - Large H1 Notion-like header
         Padding(
-          padding: const EdgeInsets.fromLTRB(28, 8, 28, 4),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            8,
+            horizontalPadding,
+            4,
+          ),
           child: TextField(
             controller: titleController,
             focusNode: titleFocusNode,
@@ -113,7 +125,10 @@ class EditorZenCanvas extends StatelessWidget {
 
         // Subtle, integrated Metadata Strip (Mood & Tag chips)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 4),
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: 4,
+          ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -310,7 +325,7 @@ class EditorZenCanvas extends StatelessWidget {
         else
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
               child: TextField(
                 controller: contentController,
                 focusNode: contentFocusNode,
@@ -332,7 +347,7 @@ class EditorZenCanvas extends StatelessWidget {
                     fontSize: 16,
                   ),
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
+                  contentPadding: const EdgeInsets.only(bottom: 48),
                 ),
               ),
             ),
