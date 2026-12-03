@@ -11,6 +11,7 @@ import 'package:connected_notebook/features/notes/widgets/swipeable_note_card.da
 import 'package:connected_notebook/features/notes/widgets/custom_widgets.dart';
 import 'package:connected_notebook/features/tools/widgets/activity_heatmap.dart';
 import 'package:connected_notebook/features/tools/widgets/command_palette.dart';
+import 'package:connected_notebook/features/tools/widgets/shortcuts_cheatsheet_dialog.dart';
 import 'package:connected_notebook/features/notes/widgets/tag_cloud_widget.dart';
 import 'package:connected_notebook/features/notes/widgets/note_desktop_sidebar.dart';
 import 'package:connected_notebook/features/notes/widgets/note_desktop_list_panel.dart';
@@ -188,6 +189,10 @@ class _NoteListScreenState extends State<NoteListScreen> {
         const SingleActivator(LogicalKeyboardKey.f11): _toggleZenMode,
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): _createNote,
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _createNote,
+        const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
+            ShortcutsCheatsheetDialog.show(context),
+        const SingleActivator(LogicalKeyboardKey.slash, meta: true): () =>
+            ShortcutsCheatsheetDialog.show(context),
       },
       child: Focus(
         autofocus: true,

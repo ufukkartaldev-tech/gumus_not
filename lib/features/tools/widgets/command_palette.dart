@@ -11,6 +11,7 @@ import 'package:connected_notebook/features/search/presentation/advanced_search_
 import 'package:connected_notebook/features/notes/widgets/note_template_manager.dart';
 import 'package:connected_notebook/core/utils/markdown_cleaner.dart';
 import 'package:connected_notebook/core/security/note_encryption_service.dart';
+import 'package:connected_notebook/features/tools/widgets/shortcuts_cheatsheet_dialog.dart';
 
 /// Item representation in the Raycast/Linear command palette.
 class PaletteItem {
@@ -385,6 +386,18 @@ class _CommandPaletteState extends State<CommandPalette> {
         action: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (context) => const BackupScreen()),
         ),
+      ),
+
+      // Keyboard Shortcuts Cheatsheet
+      PaletteItem(
+        id: 'shortcuts_cheatsheet',
+        title: 'Klavye Kısayolları Rehberi',
+        subtitle: 'Tüm gezinme, editör ve tamamlama kısayollarını görüntüle',
+        icon: Icons.keyboard_rounded,
+        iconColor: Colors.indigo,
+        category: 'SİSTEM',
+        shortcut: 'Ctrl+/',
+        action: () => ShortcutsCheatsheetDialog.show(context),
       ),
 
       // Settings
