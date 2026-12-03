@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 
 class NoteDesktopSidebar extends StatelessWidget {
@@ -13,6 +14,7 @@ class NoteDesktopSidebar extends StatelessWidget {
   final ValueChanged<String> onSelectFolder;
   final ValueChanged<String> onSelectTag;
   final VoidCallback onCreateFolder;
+  final void Function(Note note, String folder)? onDropNoteToFolder;
 
   const NoteDesktopSidebar({
     super.key,
@@ -26,6 +28,7 @@ class NoteDesktopSidebar extends StatelessWidget {
     required this.onSelectFolder,
     required this.onSelectTag,
     required this.onCreateFolder,
+    this.onDropNoteToFolder,
   });
 
   @override
@@ -213,13 +216,39 @@ class NoteDesktopSidebar extends StatelessWidget {
           ...folderList.map((folder) {
             final count = noteProvider.getNoteCountInFolder(folder);
             final isSelected = !showFavoritesOnly && selectedFolder == folder;
-            return _buildSidebarItem(
+            final item = _buildSidebarItem(
               context,
               icon: isSelected ? Icons.folder_open : Icons.folder_outlined,
               title: folder,
               count: count,
               isSelected: isSelected,
               onTap: () => onSelectFolder(folder),
+            );
+            if (onDropNoteToFolder == null) return item;
+            return DragTarget<Note>(
+              onWillAcceptWithDetails: (details) =>
+                  details.data.folderName != folder,
+              onAcceptWithDetails: (details) =>
+                  onDropNoteToFolder!(details.data, folder),
+              builder: (context, candidateData, rejectedData) {
+                final isHovered = candidateData.isNotEmpty;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  decoration: BoxDecoration(
+                    color: isHovered
+                        ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    border: isHovered
+                        ? Border.all(
+                            color: theme.colorScheme.primary,
+                            width: 1.5,
+                          )
+                        : null,
+                  ),
+                  child: item,
+                );
+              },
             );
           }),
 

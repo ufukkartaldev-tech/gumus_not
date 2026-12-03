@@ -360,6 +360,19 @@ class _NoteListScreenState extends State<NoteListScreen> {
         });
       },
       onCreateFolder: _showCreateFolderDialog,
+      onDropNoteToFolder: (note, folder) async {
+        final noteProvider = Provider.of<NoteProvider>(context, listen: false);
+        await noteProvider.updateNote(note.copyWith(folderName: folder));
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '"${note.title.isEmpty ? 'Başlıksız Not' : note.title}" → $folder',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
     );
   }
 
@@ -928,7 +941,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
                       final isSelected = _isMultiSelectMode
                           ? isMultiChecked
                           : _selectedNote?.id == note.id;
-                      return DesktopNoteTile(
+                      final tile = DesktopNoteTile(
                         note: note,
                         isSelected: isSelected,
                         onTap: () => _isMultiSelectMode
@@ -938,6 +951,59 @@ class _NoteListScreenState extends State<NoteListScreen> {
                         onDelete: () => _deleteNoteWithUndo(note),
                         onDuplicate: () => _duplicateNote(note),
                         onExport: () => _showExportOptions(note),
+                      );
+                      if (_isMultiSelectMode) return tile;
+                      return Draggable<Note>(
+                        data: note,
+                        dragAnchorStrategy: pointerDragAnchorStrategy,
+                        feedback: Material(
+                          elevation: 8,
+                          borderRadius: BorderRadius.circular(10),
+                          color: Theme.of(context).colorScheme.surface,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.description_outlined,
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 200),
+                                  child: Text(
+                                    note.title.isEmpty
+                                        ? 'Başlıksız Not'
+                                        : note.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        childWhenDragging: Opacity(opacity: 0.4, child: tile),
+                        child: tile,
                       );
                     },
                     childCount: sortedNotes.length,
