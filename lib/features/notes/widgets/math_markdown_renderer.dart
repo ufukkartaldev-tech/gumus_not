@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:path/path.dart' as path;
@@ -159,8 +159,8 @@ class MathMarkdownRenderer extends StatelessWidget {
               border: Border(left: BorderSide(color: Theme.of(context).primaryColor, width: 4)),
             ),
           ),
-          sizedImageBuilder: (config) =>
-              _buildMarkdownImage(context, config.uri, config.title, config.alt),
+          imageBuilder: (uri, title, alt) =>
+              _buildMarkdownImage(context, uri, title, alt),
         ));
       }
       

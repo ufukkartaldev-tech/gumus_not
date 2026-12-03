@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:connected_notebook/features/legal/services/terms_service.dart';
 
 /// Kullanıcı Sözleşmesi ve Kullanım Şartları tam metnini gösteren ekran.
