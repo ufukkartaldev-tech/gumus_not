@@ -11,7 +11,20 @@ class ThemeProvider extends ChangeNotifier {
   AppThemeColor _selectedColor = AppThemeColor.indigo;
   PresetTheme? _selectedPresetTheme;
   
+  bool _disposed = false;
   bool _isInitialized = false;
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   ThemeMode get themeMode => _themeMode;
   AppThemeColor get selectedColor => _selectedColor;
@@ -72,7 +85,7 @@ class ThemeProvider extends ChangeNotifier {
     }
     
     _isInitialized = true;
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -81,7 +94,7 @@ class ThemeProvider extends ChangeNotifier {
     _themeMode = mode;
     // When changing theme mode, clear preset theme to use custom colors
     _selectedPresetTheme = null;
-    notifyListeners();
+    _safeNotify();
     
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_themeModeKey, mode.toString().split('.').last);
@@ -94,7 +107,7 @@ class ThemeProvider extends ChangeNotifier {
     _selectedColor = color;
     // When changing color, clear preset theme to use custom colors
     _selectedPresetTheme = null;
-    notifyListeners();
+    _safeNotify();
     
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_themeColorKey, color.name);
@@ -105,7 +118,7 @@ class ThemeProvider extends ChangeNotifier {
     if (_selectedPresetTheme == preset) return;
     
     _selectedPresetTheme = preset;
-    notifyListeners();
+    _safeNotify();
     
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_presetThemeKey, preset.name);
@@ -115,7 +128,7 @@ class ThemeProvider extends ChangeNotifier {
     if (_selectedPresetTheme == null) return;
     
     _selectedPresetTheme = null;
-    notifyListeners();
+    _safeNotify();
     
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_presetThemeKey);

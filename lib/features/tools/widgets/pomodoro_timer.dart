@@ -24,6 +24,10 @@ class _PomodoroTimerState extends State<PomodoroTimer> {
 
     if (_isActive) {
       _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
         if (_timeLeft > 0) {
           setState(() {
             _timeLeft--;

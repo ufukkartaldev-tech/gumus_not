@@ -44,6 +44,7 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
     _initializeServices();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _initializeGraph();
     });
   }
@@ -51,6 +52,8 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   @override
   void dispose() {
     _disposeServices();
+    _graphController.dispose();
+    _transformationController.dispose();
     super.dispose();
   }
 

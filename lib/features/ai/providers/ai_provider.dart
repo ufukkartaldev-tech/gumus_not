@@ -18,10 +18,17 @@ class AiProvider extends ChangeNotifier {
   })  : _storage = storage ?? SecureKeyStorage(),
         _cacheService = cacheService ?? AiCacheService();
 
+  bool _disposed = false;
   AiConfig _config = AiConfig(providerType: AiProviderType.none);
   IAiService? _activeService;
   bool _isLoading = false;
   String? _lastError;
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
 
   AiConfig get config => _config;
   IAiService? get activeService => _activeService;
@@ -32,21 +39,23 @@ class AiProvider extends ChangeNotifier {
 
   void clearError() {
     _lastError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> loadConfig() async {
     _config = await _storage.loadConfig();
+    if (_disposed) return;
     _initializeService();
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> saveConfig(AiConfig newConfig) async {
     await _storage.saveConfig(newConfig);
+    if (_disposed) return;
     _config = newConfig;
     _initializeService();
     _lastError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   void _initializeService() {
@@ -73,6 +82,7 @@ class AiProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _activeService?.dispose();
     super.dispose();
   }
@@ -124,7 +134,7 @@ class AiProvider extends ChangeNotifier {
 
     _isLoading = true;
     _lastError = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final cached = await _cacheService.getCached(
@@ -164,7 +174,7 @@ class AiProvider extends ChangeNotifier {
       throw AiException(message);
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -181,7 +191,7 @@ class AiProvider extends ChangeNotifier {
 
     _isLoading = true;
     _lastError = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final cached = await _cacheService.getCached(
@@ -213,7 +223,7 @@ class AiProvider extends ChangeNotifier {
       throw AiException(message);
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -230,7 +240,7 @@ class AiProvider extends ChangeNotifier {
 
     _isLoading = true;
     _lastError = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final cached = await _cacheService.getCached(
@@ -262,7 +272,7 @@ class AiProvider extends ChangeNotifier {
       throw AiException(message);
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -283,7 +293,7 @@ class AiProvider extends ChangeNotifier {
 
     _isLoading = true;
     _lastError = null;
-    notifyListeners();
+    _safeNotify();
 
     final cacheInput = '$prompt\n---\n$content';
 
@@ -327,7 +337,7 @@ class AiProvider extends ChangeNotifier {
       throw AiException(message);
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 

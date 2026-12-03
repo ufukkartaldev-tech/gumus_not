@@ -140,6 +140,20 @@ void main() {
       expect(noteProvider.searchResults.length, 1);
       expect(noteProvider.searchResults.first.title, 'Meeting Notes');
     });
+
+    test('disposing before post-frame notification does not throw', () async {
+      when(mockRepository.getAllNotes()).thenAnswer((_) async => []);
+      final tempProvider = NoteProvider(
+        repository: mockRepository,
+        searchService: mockSearchService,
+      );
+
+      await tempProvider.loadNotes();
+      tempProvider.dispose();
+
+      // Trigger any scheduled post-frame callbacks cleanly.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
   });
 }
 

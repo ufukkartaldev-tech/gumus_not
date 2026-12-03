@@ -86,71 +86,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     if (_hasVaultEnvelope) {
+      if (!mounted) return false;
       final passController = TextEditingController();
       String? errorText;
 
-      final verified = await showDialog<bool>(
-        context: context,
-        builder: (dialogCtx) => StatefulBuilder(
-          builder: (ctx, setDialogState) => AlertDialog(
-            title: const Text('Kasa Parolası ile Doğrulayın'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Bu güvenlik ayarını değiştirmek için lütfen kasa parolanızı girin.',
-                  style: TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: passController,
-                  obscureText: true,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: 'Kasa Parolası',
-                    errorText: errorText,
-                    border: const OutlineInputBorder(),
+      try {
+        final verified = await showDialog<bool>(
+          context: context,
+          builder: (dialogCtx) => StatefulBuilder(
+            builder: (ctx, setDialogState) => AlertDialog(
+              title: const Text('Kasa Parolası ile Doğrulayın'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Bu güvenlik ayarını değiştirmek için lütfen kasa parolanızı girin.',
+                    style: TextStyle(fontSize: 13),
                   ),
-                  onSubmitted: (_) async {
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passController,
+                    obscureText: true,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: 'Kasa Parolası',
+                      errorText: errorText,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) async {
+                      final valid = await _encryptionService
+                          .verifyMasterPassword(passController.text);
+                      if (valid) {
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } else if (ctx.mounted) {
+                        setDialogState(() {
+                          errorText = 'Kasa parolası hatalı!';
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(false),
+                  child: const Text('İptal'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
                     final valid = await _encryptionService
                         .verifyMasterPassword(passController.text);
                     if (valid) {
-                      if (ctx.mounted) Navigator.of(ctx).pop(true);
-                    } else {
+                      if (dialogCtx.mounted) Navigator.of(dialogCtx).pop(true);
+                    } else if (ctx.mounted) {
                       setDialogState(() {
                         errorText = 'Kasa parolası hatalı!';
                       });
                     }
                   },
+                  child: const Text('Doğrula'),
                 ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogCtx).pop(false),
-                child: const Text('İptal'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  final valid = await _encryptionService
-                      .verifyMasterPassword(passController.text);
-                  if (valid) {
-                    if (dialogCtx.mounted) Navigator.of(dialogCtx).pop(true);
-                  } else {
-                    setDialogState(() {
-                      errorText = 'Kasa parolası hatalı!';
-                    });
-                  }
-                },
-                child: const Text('Doğrula'),
-              ),
-            ],
           ),
-        ),
-      );
+        );
 
-      return verified == true;
+        return verified == true;
+      } finally {
+        passController.dispose();
+      }
     }
 
     return false;

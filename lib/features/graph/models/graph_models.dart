@@ -181,13 +181,14 @@ class GraphController extends ChangeNotifier {
     final totalConnections = nodes.fold(0, (sum, node) => sum + node.connectionCount);
     final averageConnections = totalConnections / nodes.length;
 
+    final maxPossibleEdges = nodes.length * (nodes.length - 1) / 2;
     return {
       'nodeCount': nodes.length,
       'edgeCount': edges.length,
       'averageConnections': averageConnections,
       'ghostCount': ghostCount,
       'realCount': realCount,
-      'density': edges.length / (nodes.length * (nodes.length - 1) / 2),
+      'density': maxPossibleEdges > 0 ? edges.length / maxPossibleEdges : 0.0,
     };
   }
 

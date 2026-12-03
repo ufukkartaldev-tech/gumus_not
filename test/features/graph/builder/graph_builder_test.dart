@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:connected_notebook/features/graph/builder/graph_builder.dart';
+import 'package:connected_notebook/features/graph/models/graph_models.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 
 void main() {
@@ -140,6 +141,23 @@ void main() {
       expect(edge.source.id, '1');
       expect(edge.target.id, '2');
       expect(edge.label, 'Hedef Not');
+    });
+
+    test('GraphController.getGraphStats returns 0.0 density for a single node', () {
+      final notes = [
+        createNote(id: 1, title: 'Tek Not', content: 'Bağlantısız içerik'),
+      ];
+      final graph = builder.buildFromNotes(notes, const Size(800, 600));
+      final controller = GraphController();
+      addTearDown(controller.dispose);
+
+      controller.updateGraph(newNodes: graph.nodes, newEdges: graph.edges);
+      final stats = controller.getGraphStats();
+
+      expect(stats['nodeCount'], 1);
+      expect(stats['edgeCount'], 0);
+      expect((stats['density'] as double).isNaN, isFalse);
+      expect(stats['density'], 0.0);
     });
   });
 }

@@ -15,6 +15,7 @@ class NoteProvider with ChangeNotifier {
   final WorkspaceService? _workspaceService;
 
   // State
+  bool _disposed = false;
   List<Note> _notes = [];
   List<Note> _searchResults = [];
   bool _isLoading = false;
@@ -353,8 +354,10 @@ class NoteProvider with ChangeNotifier {
   }
 
   void _notifyOnce() {
+    if (_disposed) return;
     // Debounce notifications to prevent multiple rebuilds
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_disposed) return;
       notifyListeners();
     });
   }
@@ -373,6 +376,7 @@ class NoteProvider with ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _workspaceService?.stopWatching();
     super.dispose();
   }
