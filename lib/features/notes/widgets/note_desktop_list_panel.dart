@@ -17,6 +17,7 @@ class NoteDesktopListPanel extends StatelessWidget {
     required this.onCreateNote,
     required this.onOpenDailyNote,
     required this.noteListChild,
+    this.trailingHeaderActions = const [],
   });
 
   final bool isCollapsed;
@@ -31,6 +32,7 @@ class NoteDesktopListPanel extends StatelessWidget {
   final VoidCallback onCreateNote;
   final VoidCallback onOpenDailyNote;
   final Widget noteListChild;
+  final List<Widget> trailingHeaderActions;
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +143,7 @@ class NoteDesktopListPanel extends StatelessWidget {
                         ],
                       ),
                     ),
+                    ...trailingHeaderActions,
                     IconButton(
                       icon: const Icon(
                         Icons.center_focus_strong_outlined,

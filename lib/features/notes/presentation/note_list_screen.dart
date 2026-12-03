@@ -15,6 +15,7 @@ import 'package:connected_notebook/features/notes/widgets/tag_cloud_widget.dart'
 import 'package:connected_notebook/features/notes/widgets/note_desktop_sidebar.dart';
 import 'package:connected_notebook/features/notes/widgets/note_desktop_list_panel.dart';
 import 'package:connected_notebook/features/notes/widgets/note_tag_filter_bar.dart';
+import 'package:connected_notebook/features/notes/widgets/note_list_controls.dart';
 import 'package:connected_notebook/features/notes/widgets/note_list_dialogs.dart';
 import 'package:connected_notebook/features/notes/widgets/desktop_note_tile.dart';
 import 'package:connected_notebook/features/notes/widgets/note_navigation_drawer.dart';
@@ -47,6 +48,9 @@ class _NoteListScreenState extends State<NoteListScreen> {
   bool _isZenMode = false; // Fullscreen Zen / Focus Mode
   bool _isGridView = true; // Default to modern grid view
   bool _isTimelineView = false; // New Timeline View Mode
+  NoteSortOption _sortOption = NoteSortOption.updatedDesc;
+  bool _isMultiSelectMode = false;
+  final Set<int> _selectedNoteIds = {};
 
   // For split view
   Note? _selectedNote;
@@ -354,6 +358,168 @@ class _NoteListScreenState extends State<NoteListScreen> {
     );
   }
 
+  void _toggleMultiSelectMode() {
+    setState(() {
+      _isMultiSelectMode = !_isMultiSelectMode;
+      if (!_isMultiSelectMode) {
+        _selectedNoteIds.clear();
+      }
+    });
+  }
+
+  void _toggleNoteSelection(Note note) {
+    final id = note.id;
+    if (id == null) return;
+    setState(() {
+      if (!_selectedNoteIds.add(id)) {
+        _selectedNoteIds.remove(id);
+      }
+    });
+  }
+
+  Future<void> _bulkMoveToFolder() async {
+    if (_selectedNoteIds.isEmpty) return;
+    final noteProvider = Provider.of<NoteProvider>(context, listen: false);
+    final folders = noteProvider.folders;
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Klasöre Taşı'),
+        children: folders
+            .map(
+              (folder) => SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, folder),
+                child: Row(
+                  children: [
+                    const Icon(Icons.folder_outlined, size: 18),
+                    const SizedBox(width: 10),
+                    Text(folder),
+                  ],
+                ),
+              ),
+            )
+            .toList(),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    final targets = noteProvider.notes
+        .where((n) => n.id != null && _selectedNoteIds.contains(n.id))
+        .toList();
+    for (final note in targets) {
+      await noteProvider.updateNote(note.copyWith(folderName: chosen));
+    }
+    if (!mounted) return;
+    setState(() {
+      _isMultiSelectMode = false;
+      _selectedNoteIds.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${targets.length} not "$chosen" klasörüne taşındı.')),
+    );
+  }
+
+  Future<void> _bulkAddTag() async {
+    if (_selectedNoteIds.isEmpty) return;
+    final controller = TextEditingController();
+    String? rawTag;
+    try {
+      rawTag = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Seçilenlere Etiket Ekle'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Etiket adı',
+              prefixText: '#',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (val) => Navigator.pop(dialogContext, val.trim()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('İptal'),
+            ),
+            ElevatedButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, controller.text.trim()),
+              child: const Text('Ekle'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+
+    final cleanTag = rawTag?.replaceFirst(RegExp(r'^#+'), '').trim();
+    if (cleanTag == null || cleanTag.isEmpty || !mounted) return;
+
+    final noteProvider = Provider.of<NoteProvider>(context, listen: false);
+    final targets = noteProvider.notes
+        .where((n) => n.id != null && _selectedNoteIds.contains(n.id))
+        .toList();
+    for (final note in targets) {
+      if (!note.tags.contains(cleanTag)) {
+        await noteProvider.updateNote(
+          note.copyWith(tags: [...note.tags, cleanTag]),
+        );
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _isMultiSelectMode = false;
+      _selectedNoteIds.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('#$cleanTag etiketi ${targets.length} nota eklendi.')),
+    );
+  }
+
+  Future<void> _bulkDeleteSelected() async {
+    if (_selectedNoteIds.isEmpty) return;
+    final count = _selectedNoteIds.length;
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Seçilen Notları Sil'),
+            content: Text('$count adet not kalıcı olarak silinsin mi?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('İptal'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Sil', style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) return;
+
+    final noteProvider = Provider.of<NoteProvider>(context, listen: false);
+    final ids = List<int>.from(_selectedNoteIds);
+    for (final id in ids) {
+      await noteProvider.deleteNote(id);
+      if (_selectedNote?.id == id) {
+        _selectedNote = null;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _isMultiSelectMode = false;
+      _selectedNoteIds.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$count not silindi.')),
+    );
+  }
+
   Widget _buildDesktopNoteListPanel() {
     return NoteDesktopListPanel(
       isCollapsed: _isNoteListCollapsed,
@@ -373,6 +539,24 @@ class _NoteListScreenState extends State<NoteListScreen> {
       onToggleCollapse: _toggleNoteList,
       onCreateNote: () => _createNote(),
       onOpenDailyNote: _openDailyNote,
+      trailingHeaderActions: [
+        NoteSortPopupButton(
+          currentOption: _sortOption,
+          onSelected: (option) => setState(() => _sortOption = option),
+        ),
+        IconButton(
+          icon: Icon(
+            Icons.checklist_rounded,
+            size: 18,
+            color: _isMultiSelectMode
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
+          tooltip: _isMultiSelectMode ? 'Çoklu Seçimi Kapat' : 'Çoklu Seçim',
+          visualDensity: VisualDensity.compact,
+          onPressed: _toggleMultiSelectMode,
+        ),
+      ],
       noteListChild: _buildNoteList(isSidebar: true),
     );
   }
@@ -631,17 +815,10 @@ class _NoteListScreenState extends State<NoteListScreen> {
           notes = notes.where((n) => n.tags.contains('sabit')).toList();
         }
 
-        // Sort: Pinned first, then UpdatedAt (preserve relevance order when searching)
-        final sortedNotes = List<Note>.from(notes);
-        if (noteProvider.searchQuery.trim().isEmpty) {
-          sortedNotes.sort((a, b) {
-            final aPinned = a.tags.contains('sabit');
-            final bPinned = b.tags.contains('sabit');
-            if (aPinned && !bPinned) return -1;
-            if (!aPinned && bPinned) return 1;
-            return b.updatedAt.compareTo(a.updatedAt);
-          });
-        }
+        // Sort: Pinned first, then user-selected sort option (preserve relevance order when searching)
+        final sortedNotes = noteProvider.searchQuery.trim().isEmpty
+            ? sortNotesList(notes, _sortOption)
+            : List<Note>.from(notes);
 
         final activityData = noteProvider.activityData;
 
@@ -716,6 +893,24 @@ class _NoteListScreenState extends State<NoteListScreen> {
                 ),
               ),
 
+            if (_isMultiSelectMode)
+              SliverToBoxAdapter(
+                child: NoteBulkActionBar(
+                  selectedCount: _selectedNoteIds.length,
+                  onCancel: _toggleMultiSelectMode,
+                  onSelectAll: () {
+                    setState(() {
+                      _selectedNoteIds
+                        ..clear()
+                        ..addAll(sortedNotes.map((n) => n.id).whereType<int>());
+                    });
+                  },
+                  onMoveToFolder: _bulkMoveToFolder,
+                  onAddTag: _bulkAddTag,
+                  onDeleteSelected: _bulkDeleteSelected,
+                ),
+              ),
+
             if (isSidebar)
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -723,11 +918,17 @@ class _NoteListScreenState extends State<NoteListScreen> {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final note = sortedNotes[index];
-                      final isSelected = _selectedNote?.id == note.id;
+                      final isMultiChecked =
+                          note.id != null && _selectedNoteIds.contains(note.id);
+                      final isSelected = _isMultiSelectMode
+                          ? isMultiChecked
+                          : _selectedNote?.id == note.id;
                       return DesktopNoteTile(
                         note: note,
                         isSelected: isSelected,
-                        onTap: () => _selectNote(note),
+                        onTap: () => _isMultiSelectMode
+                            ? _toggleNoteSelection(note)
+                            : _selectNote(note),
                         onTogglePin: () => _togglePin(note),
                         onDelete: () => _deleteNoteWithUndo(note),
                         onDuplicate: () => _duplicateNote(note),
