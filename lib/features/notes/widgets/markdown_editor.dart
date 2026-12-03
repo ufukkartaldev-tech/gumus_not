@@ -626,6 +626,42 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     _contentFocusNode.requestFocus();
   }
 
+  void _wrapSelectionWith(String delimiter) {
+    if (_isPreviewMode || (_isEncrypted && !_isUnlocked)) return;
+    final text = _contentController.text;
+    final selection = _contentController.selection;
+    if (!selection.isValid) {
+      final newText = '$text$delimiter$delimiter';
+      _contentController.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection.collapsed(
+          offset: newText.length - delimiter.length,
+        ),
+      );
+    } else if (selection.isCollapsed) {
+      final offset = selection.baseOffset;
+      final newText = text.replaceRange(offset, offset, '$delimiter$delimiter');
+      _contentController.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection.collapsed(offset: offset + delimiter.length),
+      );
+    } else {
+      final start = selection.start;
+      final end = selection.end;
+      final selectedText = text.substring(start, end);
+      final wrapped = '$delimiter$selectedText$delimiter';
+      final newText = text.replaceRange(start, end, wrapped);
+      _contentController.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection(
+          baseOffset: start + delimiter.length,
+          extentOffset: end + delimiter.length,
+        ),
+      );
+    }
+    _contentFocusNode.requestFocus();
+  }
+
   Future<void> _toggleVoiceRecording() async {
     if (_isRecording) {
       await _voiceNoteService.stopListening();
@@ -945,9 +981,15 @@ class MarkdownEditorState extends State<MarkdownEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final baseSurface = theme.colorScheme.surface;
+    final isDark = theme.brightness == Brightness.dark;
     final bgColor = _selectedColor != null
-        ? Color(_selectedColor!)
-        : Theme.of(context).colorScheme.surface;
+        ? Color.alphaBlend(
+            Color(_selectedColor!).withValues(alpha: isDark ? 0.14 : 0.10),
+            baseSurface,
+          )
+        : baseSurface;
 
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
     final width = MediaQuery.of(context).size.width;
@@ -964,7 +1006,38 @@ class MarkdownEditorState extends State<MarkdownEditor> {
         if (didPop) return;
         await _handleBackOrCancel();
       },
-      child: Scaffold(
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+              _saveNote,
+          const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _saveNote,
+          const SingleActivator(LogicalKeyboardKey.keyE, control: true): () =>
+              setState(() => _isPreviewMode = !_isPreviewMode),
+          const SingleActivator(LogicalKeyboardKey.keyE, meta: true): () =>
+              setState(() => _isPreviewMode = !_isPreviewMode),
+          const SingleActivator(
+            LogicalKeyboardKey.keyP,
+            control: true,
+            shift: true,
+          ): () => setState(() => _isPreviewMode = !_isPreviewMode),
+          const SingleActivator(
+            LogicalKeyboardKey.keyP,
+            meta: true,
+            shift: true,
+          ): () => setState(() => _isPreviewMode = !_isPreviewMode),
+          const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
+              _wrapSelectionWith('**'),
+          const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
+              _wrapSelectionWith('**'),
+          const SingleActivator(LogicalKeyboardKey.keyI, control: true): () =>
+              _wrapSelectionWith('*'),
+          const SingleActivator(LogicalKeyboardKey.keyI, meta: true): () =>
+              _wrapSelectionWith('*'),
+          if (_isFocusMode)
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                setState(() => _isFocusMode = false),
+        },
+        child: Scaffold(
         backgroundColor: bgColor,
         appBar: _isFocusMode
             ? null
@@ -1115,12 +1188,12 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                   child: const PomodoroTimer(),
                 ),
 
-              // Cross-Reference Side Panel (Optional toggle)
+              // Cross-Reference Side Panel (Optional toggle; stacked below Pomodoro when both are open)
               if ((widget.note != null || _persistedNoteId != null) &&
                   _isCrossReferenceVisible &&
                   !_isFocusMode)
                 Positioned(
-                  top: 16,
+                  top: _isPomodoroVisible ? 80 : 16,
                   right: 16,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 300, maxHeight: 350),
@@ -1171,6 +1244,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
