@@ -42,7 +42,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
   String _selectedTag = '';
   String _selectedFolder = ''; // 'Genel' vs. Empty means Show All (or use 'Tümü')
   bool _showFavoritesOnly = false; // Filter pinned / favorite notes
-  bool _isSidebarCollapsed = false; // Collapsible desktop sidebar state
+  bool? _sidebarCollapsedOverride; // null -> auto-collapse below 1100px
   bool _isNoteListCollapsed = false; // Collapsible middle note list panel
   bool _isZenMode = false; // Fullscreen Zen / Focus Mode
   bool _isGridView = true; // Default to modern grid view
@@ -101,12 +101,29 @@ class _NoteListScreenState extends State<NoteListScreen> {
   }
 
   void _showCommandPalette() {
-    CommandPalette.show(context);
+    final isDesktop = MediaQuery.of(context).size.width >= 800;
+    CommandPalette.show(
+      context,
+      onNoteSelected: isDesktop
+          ? (note) {
+              if (note != null) {
+                _openEditor(note);
+              } else {
+                _createNote();
+              }
+            }
+          : null,
+    );
   }
 
+  bool _isSidebarCollapsedForWidth(double width) =>
+      _sidebarCollapsedOverride ?? (width < 1100);
+
   void _toggleSidebar() {
+    final currentWidth = MediaQuery.of(context).size.width;
+    final currentlyCollapsed = _isSidebarCollapsedForWidth(currentWidth);
     setState(() {
-      _isSidebarCollapsed = !_isSidebarCollapsed;
+      _sidebarCollapsedOverride = !currentlyCollapsed;
     });
   }
 
@@ -176,7 +193,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
             if (width < 800) {
               return _buildMobileLayout();
             } else {
-              return _buildDesktopWorkbench();
+              return _buildDesktopWorkbench(width);
             }
           },
         ),
@@ -212,9 +229,10 @@ class _NoteListScreenState extends State<NoteListScreen> {
     );
   }
 
-  Widget _buildDesktopWorkbench() {
+  Widget _buildDesktopWorkbench(double width) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final sidebarCollapsed = _isSidebarCollapsedForWidth(width);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -224,7 +242,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. Left Collapsible Sidebar (Slack/Obsidian/VS Code style)
-              if (!_isZenMode) _buildDesktopSidebar(),
+              if (!_isZenMode) _buildDesktopSidebar(isCollapsed: sidebarCollapsed),
 
               // 2. Middle Panel: Note List (width ~330px or collapsed strip)
               if (!_isZenMode) _buildDesktopNoteListPanel(),
@@ -290,9 +308,9 @@ class _NoteListScreenState extends State<NoteListScreen> {
     );
   }
 
-  Widget _buildDesktopSidebar() {
+  Widget _buildDesktopSidebar({required bool isCollapsed}) {
     return NoteDesktopSidebar(
-      isCollapsed: _isSidebarCollapsed,
+      isCollapsed: isCollapsed,
       showFavoritesOnly: _showFavoritesOnly,
       selectedFolder: _selectedFolder,
       selectedTag: _selectedTag,

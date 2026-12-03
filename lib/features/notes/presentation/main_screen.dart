@@ -52,45 +52,45 @@ class _MainScreenState extends State<MainScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final isDesktop = MediaQuery.of(context).size.width >= 800;
 
-    Widget content;
     if (isDesktop) {
-      // Masaüstünde alt bar tamamen kaldırılır; 3 panelli çalışma alanı doğrudan sunulur.
-      content = const Scaffold(
+      // Masaüstünde alt bar tamamen kaldırılır; 3 panelli çalışma alanı ve
+      // Ctrl+K komut paleti doğrudan NoteListScreen tarafından yönetilir.
+      return const Scaffold(
         body: NoteListScreen(),
       );
-    } else {
-      content = Scaffold(
-        body: IndexedStack(index: _selectedIndex, children: _screens),
-        bottomNavigationBar: SafeArea(
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            decoration: BoxDecoration(
-              color: theme.cardTheme.color ?? theme.cardColor,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
-                width: 1,
+    }
+
+    final content = Scaffold(
+      body: IndexedStack(index: _selectedIndex, children: _screens),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          decoration: BoxDecoration(
+            color: theme.cardTheme.color ?? theme.cardColor,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
+                blurRadius: 20,
+                offset: const Offset(0, 4),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
-                  blurRadius: 20,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildNavItem(0, Icons.article_outlined, 'Notlar'),
-                _buildNavItem(1, Icons.hub_outlined, 'Zihin'),
-              ],
-            ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildNavItem(0, Icons.article_outlined, 'Notlar'),
+              _buildNavItem(1, Icons.hub_outlined, 'Zihin'),
+            ],
           ),
         ),
-      );
-    }
+      ),
+    );
 
     return CallbackShortcuts(
       bindings: {
