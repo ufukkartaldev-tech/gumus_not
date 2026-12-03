@@ -75,4 +75,42 @@ void main() {
     // A broken reference must not crash the preview.
     expect(tester.takeException(), isNull);
   });
+
+  test('toggleTaskCheckboxAt toggles target task while skipping code fences', () {
+    const md = '''
+- [ ] İlk görev
+```md
+- [ ] Kod içindeki sahte görev
+```
+- [x] İkinci görev
+''';
+
+    final toggledFirst = MathMarkdownRenderer.toggleTaskCheckboxAt(md, 0);
+    expect(toggledFirst, contains('- [x] İlk görev'));
+    expect(toggledFirst, contains('- [ ] Kod içindeki sahte görev'));
+
+    final toggledSecond = MathMarkdownRenderer.toggleTaskCheckboxAt(md, 1);
+    expect(toggledSecond, contains('- [ ] İkinci görev'));
+    expect(toggledSecond, contains('- [ ] Kod içindeki sahte görev'));
+  });
+
+  testWidgets('clicking a checkbox in preview invokes onContentChanged',
+      (tester) async {
+    String? updated;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MathMarkdownRenderer(
+            data: '- [ ] Yapılacak iş',
+            onContentChanged: (val) => updated = val,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.check_box_outline_blank_rounded));
+    await tester.pump();
+
+    expect(updated, '- [x] Yapılacak iş');
+  });
 }

@@ -8,11 +8,13 @@ class EditorPreviewPane extends StatelessWidget {
     required this.title,
     required this.content,
     this.emojiIcon,
+    this.onContentChanged,
   });
 
   final String title;
   final String content;
   final String? emojiIcon;
+  final ValueChanged<String>? onContentChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +44,7 @@ class EditorPreviewPane extends StatelessWidget {
             MathMarkdownRenderer(
               data: content,
               selectable: true,
+              onContentChanged: onContentChanged,
             ),
             const SizedBox(height: 100),
           ],

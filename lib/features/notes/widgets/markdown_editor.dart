@@ -977,6 +977,13 @@ class MarkdownEditorState extends State<MarkdownEditor> {
       title: _titleController.text,
       content: _contentController.text,
       emojiIcon: _emojiIcon,
+      onContentChanged: (_isEncrypted && !_isUnlocked)
+          ? null
+          : (updatedMarkdown) {
+              setState(() {
+                _contentController.text = updatedMarkdown;
+              });
+            },
     );
   }
 

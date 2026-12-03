@@ -9,6 +9,7 @@ import 'package:flutter_highlighter/flutter_highlighter.dart';
 import 'package:flutter_highlighter/themes/github.dart';
 import 'package:flutter_highlighter/themes/darcula.dart';
 import 'package:provider/provider.dart';
+import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 
@@ -17,9 +18,12 @@ class WikilinkSyntax extends md.InlineSyntax {
 
   @override
   bool onMatch(md.InlineParser parser, Match match) {
-    final title = match.group(1)!;
-    final element = md.Element('a', [md.Text('[[$title]]')]);
-    element.attributes['href'] = 'zettel://$title';
+    final raw = match.group(1)!.trim();
+    final pipeIndex = raw.indexOf('|');
+    final target = (pipeIndex == -1 ? raw : raw.substring(0, pipeIndex)).trim();
+    final label = (pipeIndex == -1 ? raw : raw.substring(pipeIndex + 1)).trim();
+    final element = md.Element('a', [md.Text(label.isEmpty ? target : label)]);
+    element.attributes['href'] = 'zettel://$target';
     parser.addNode(element);
     return true;
   }
@@ -66,13 +70,65 @@ class MathMarkdownRenderer extends StatelessWidget {
   final TextAlign? textAlign;
   final bool selectable;
 
+  /// Optional callback invoked with updated markdown when a user toggles a
+  /// task-list checkbox (`- [ ]` ↔ `- [x]`) directly from preview mode.
+  final ValueChanged<String>? onContentChanged;
+
   const MathMarkdownRenderer({
     super.key,
     required this.data,
     this.style,
     this.textAlign,
     this.selectable = false,
+    this.onContentChanged,
   });
+
+  static final RegExp _taskCheckboxLine = RegExp(r'^(\s*[-*+]\s+\[)([ xX])(\])');
+  static final RegExp _fenceLine = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+
+  /// Toggles the [taskIndex]-th GFM task checkbox (`- [ ]` ↔ `- [x]`) in
+  /// [markdown], ignoring checkboxes inside fenced code blocks.
+  static String toggleTaskCheckboxAt(String markdown, int taskIndex) {
+    if (taskIndex < 0) return markdown;
+    final lines = markdown.split('\n');
+    String? openFence;
+    var currentIndex = 0;
+
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final fence = _fenceLine.firstMatch(line);
+      if (openFence != null) {
+        final marker = fence?.group(1);
+        if (marker != null &&
+            marker[0] == openFence[0] &&
+            marker.length >= openFence.length &&
+            line.substring(fence!.end).trim().isEmpty) {
+          openFence = null;
+        }
+        continue;
+      }
+      if (fence != null) {
+        openFence = fence.group(1);
+        continue;
+      }
+
+      final match = _taskCheckboxLine.firstMatch(line);
+      if (match != null) {
+        if (currentIndex == taskIndex) {
+          final isChecked = match.group(2)!.toLowerCase() == 'x';
+          final toggled = isChecked ? ' ' : 'x';
+          lines[i] = line.replaceRange(
+            match.start,
+            match.end,
+            '${match.group(1)}$toggled${match.group(3)}',
+          );
+          return lines.join('\n');
+        }
+        currentIndex++;
+      }
+    }
+    return markdown;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,36 +140,105 @@ class MathMarkdownRenderer extends StatelessWidget {
     final mathRegex = RegExp(r'(\$\$[\s\S]*?\$\$)');
     final mathMatches = mathRegex.allMatches(text);
     final textParts = text.split(mathRegex);
-    
+    final checkboxCounter = [0];
+
     final finalWidgets = <Widget>[];
-    
+
     for (int i = 0; i < textParts.length; i++) {
       // Process the non-math part for Mermaid blocks
       if (textParts[i].isNotEmpty) {
-        finalWidgets.addAll(_parseMermaidBlocks(context, textParts[i]));
+        finalWidgets.addAll(
+          _parseMermaidBlocks(context, textParts[i], checkboxCounter),
+        );
       }
-      
+
       // Add the math block if exists
       if (i < mathMatches.length) {
         final mathContent = mathMatches.elementAt(i).group(0)!;
         finalWidgets.add(_buildMathBlock(context, mathContent));
       }
     }
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: finalWidgets,
     );
   }
 
-  List<Widget> _parseMermaidBlocks(BuildContext context, String text) {
+  Future<void> _handleWikilinkTap(
+    BuildContext context,
+    String targetTitle,
+  ) async {
+    final cleanTarget = targetTitle.trim();
+    if (cleanTarget.isEmpty) return;
+
+    NoteProvider? provider;
+    try {
+      provider = Provider.of<NoteProvider?>(context, listen: false);
+    } catch (_) {
+      provider = null;
+    }
+    if (provider == null) return;
+
+    final note = provider.notes
+        .where((n) => n.title.trim().toLowerCase() == cleanTarget.toLowerCase())
+        .firstOrNull;
+    if (note != null) {
+      Navigator.of(context).pushNamed('/note-editor', arguments: note);
+      return;
+    }
+
+    final shouldCreate = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text('Not Bulunamadı'),
+            content: Text(
+              '"$cleanTarget" adlı not henüz mevcut değil. Yeni not olarak oluşturmak ister misiniz?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('İptal'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Oluştur'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!shouldCreate || !context.mounted) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final created = await provider.addNote(
+      Note(
+        title: cleanTarget,
+        content: '',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    if (context.mounted) {
+      Navigator.of(context).pushNamed('/note-editor', arguments: created);
+    }
+  }
+
+  List<Widget> _parseMermaidBlocks(
+    BuildContext context,
+    String text,
+    List<int> checkboxCounter,
+  ) {
     // Regular expression for mermaid code blocks: ```mermaid ... ```
     final mermaidRegex = RegExp(r'(```mermaid\s*\n?([\s\S]*?)```)');
     final matches = mermaidRegex.allMatches(text);
     final parts = text.split(mermaidRegex);
-    
+
     final widgets = <Widget>[];
-    
+
     for (int i = 0; i < parts.length; i++) {
       // 1. Render standard Markdown for this part
       if (parts[i].trim().isNotEmpty) {
@@ -129,20 +254,37 @@ class MathMarkdownRenderer extends StatelessWidget {
               InlineMathSyntax(),
             ],
           ),
+          checkboxBuilder: (bool value) {
+            final index = checkboxCounter[0]++;
+            final theme = Theme.of(context);
+            final icon = Icon(
+              value
+                  ? Icons.check_box_rounded
+                  : Icons.check_box_outline_blank_rounded,
+              size: 19,
+              color: value
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant,
+            );
+            if (onContentChanged == null) return icon;
+            return InkWell(
+              borderRadius: BorderRadius.circular(4),
+              onTap: () {
+                final updated = toggleTaskCheckboxAt(data, index);
+                if (updated != data) {
+                  onContentChanged!(updated);
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: icon,
+              ),
+            );
+          },
           onTapLink: (text, href, title) {
             if (href != null && href.startsWith('zettel://')) {
               final targetTitle = href.replaceFirst('zettel://', '');
-              // Try to find the note by title
-              final provider = Provider.of<NoteProvider>(context, listen: false);
-              final note = provider.notes.where((n) => n.title.toLowerCase() == targetTitle.toLowerCase()).firstOrNull;
-              if (note != null) {
-                // Navigate to note
-                Navigator.of(context).pushNamed('/note-editor', arguments: note);
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Not bulunamadı: $targetTitle')),
-                );
-              }
+              _handleWikilinkTap(context, targetTitle);
             }
           },
           builders: {
