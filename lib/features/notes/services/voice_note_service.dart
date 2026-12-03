@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:permission_handler/permission_handler.dart';
 
@@ -15,8 +16,8 @@ class VoiceNoteService {
     }
 
     _isInitialized = await _speech.initialize(
-      onError: (val) => print('Speech Error: $val'),
-      onStatus: (val) => print('Speech Status: $val'),
+      onError: (val) => debugPrint('Speech Error: $val'),
+      onStatus: (val) => debugPrint('Speech Status: $val'),
     );
 
     return _isInitialized;

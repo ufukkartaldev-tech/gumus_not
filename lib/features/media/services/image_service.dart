@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as path;
@@ -88,7 +89,7 @@ class ImageService {
       }
       return null;
     } catch (e) {
-      print('Error picking image from gallery: $e');
+      debugPrint('Error picking image from gallery: $e');
       return null;
     }
   }
@@ -108,7 +109,7 @@ class ImageService {
       }
       return null;
     } catch (e) {
-      print('Error picking image from camera: $e');
+      debugPrint('Error picking image from camera: $e');
       return null;
     }
   }
@@ -127,7 +128,7 @@ class ImageService {
 
       return savedImage.path;
     } catch (e) {
-      print('Error saving image: $e');
+      debugPrint('Error saving image: $e');
       rethrow;
     }
   }
@@ -139,7 +140,7 @@ class ImageService {
       final int bytes = await imageFile.length();
       return bytes / (1024 * 1024); // Convert to MB
     } catch (e) {
-      print('Error getting image file size: $e');
+      debugPrint('Error getting image file size: $e');
       return 0.0;
     }
   }
@@ -154,7 +155,7 @@ class ImageService {
       }
       return false;
     } catch (e) {
-      print('Error deleting image: $e');
+      debugPrint('Error deleting image: $e');
       return false;
     }
   }
@@ -165,7 +166,7 @@ class ImageService {
       final File imageFile = File(imagePath);
       return await imageFile.exists();
     } catch (e) {
-      print('Error checking if image exists: $e');
+      debugPrint('Error checking if image exists: $e');
       return false;
     }
   }
@@ -187,7 +188,7 @@ class ImageService {
 
       return imagePaths;
     } catch (e) {
-      print('Error getting all images: $e');
+      debugPrint('Error getting all images: $e');
       return [];
     }
   }
@@ -203,7 +204,7 @@ class ImageService {
         }
       }
     } catch (e) {
-      print('Error cleaning up unused images: $e');
+      debugPrint('Error cleaning up unused images: $e');
     }
   }
 
@@ -219,7 +220,7 @@ class ImageService {
 
       return totalSize;
     } catch (e) {
-      print('Error getting total images size: $e');
+      debugPrint('Error getting total images size: $e');
       return 0.0;
     }
   }
@@ -244,7 +245,7 @@ class ImageService {
         'extension': path.extension(imagePath),
       };
     } catch (e) {
-      print('Error getting image metadata: $e');
+      debugPrint('Error getting image metadata: $e');
       return {};
     }
   }
@@ -260,10 +261,10 @@ class ImageService {
 
       // For now, we'll just return the original image
       // In a real implementation, you might use image package to compress
-      print('Image is too large (${currentSize.toStringAsFixed(2)}MB), but compression not implemented yet');
+      debugPrint('Image is too large (${currentSize.toStringAsFixed(2)}MB), but compression not implemented yet');
       return imagePath;
     } catch (e) {
-      print('Error compressing image: $e');
+      debugPrint('Error compressing image: $e');
       return imagePath;
     }
   }
@@ -286,7 +287,7 @@ class ImageService {
         await imageFile.copy(exportPath);
       }
     } catch (e) {
-      print('Error exporting images: $e');
+      debugPrint('Error exporting images: $e');
     }
   }
 }

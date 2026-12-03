@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../notes/models/note_model.dart';
 import 'image_service.dart';
@@ -125,7 +126,7 @@ class NoteImageService {
           await imageFile.copy(exportPath);
         }
       } catch (e) {
-        print('Error exporting image $imagePath: $e');
+        debugPrint('Error exporting image $imagePath: $e');
       }
     }
   }
@@ -150,12 +151,12 @@ class NoteImageService {
             );
             importedPaths.add(newPath);
           } catch (e) {
-            print('Error importing image ${file.path}: $e');
+            debugPrint('Error importing image ${file.path}: $e');
           }
         }
       }
     } catch (e) {
-      print('Error importing images from directory: $e');
+      debugPrint('Error importing images from directory: $e');
     }
 
     return importedPaths;
@@ -188,7 +189,7 @@ class NoteImageService {
             pathMappings[imagePath] = compressedPath;
           }
         } catch (e) {
-          print('Error compressing image $imagePath: $e');
+          debugPrint('Error compressing image $imagePath: $e');
         }
       }
     }
