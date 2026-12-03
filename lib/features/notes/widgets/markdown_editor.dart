@@ -21,6 +21,7 @@ import 'package:connected_notebook/features/notes/services/voice_note_service.da
 import 'package:connected_notebook/features/notes/widgets/editor_ai_sheet.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_app_bar.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_bottom_sheets.dart';
+import 'package:connected_notebook/features/notes/widgets/editor_find_replace_bar.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_media_dialogs.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_outline_panel.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_preview_pane.dart';
@@ -182,6 +183,8 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   bool _isPreviewMode = false;
   bool _isSplitPreview = false;
   bool _isOutlineVisible = false;
+  bool _isFindBarVisible = false;
+  bool _showReplaceInFindBar = false;
   bool _isFocusMode = false;
   bool _isLoading = false;
   bool _isEncrypted = false;
@@ -1048,9 +1051,38 @@ class MarkdownEditorState extends State<MarkdownEditor> {
               _wrapSelectionWith('*'),
           const SingleActivator(LogicalKeyboardKey.keyI, meta: true): () =>
               _wrapSelectionWith('*'),
-          if (_isFocusMode)
-            const SingleActivator(LogicalKeyboardKey.escape): () =>
-                setState(() => _isFocusMode = false),
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+              setState(() {
+                _isPreviewMode = false;
+                _isFindBarVisible = true;
+                _showReplaceInFindBar = false;
+              }),
+          const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () =>
+              setState(() {
+                _isPreviewMode = false;
+                _isFindBarVisible = true;
+                _showReplaceInFindBar = false;
+              }),
+          const SingleActivator(LogicalKeyboardKey.keyH, control: true): () =>
+              setState(() {
+                _isPreviewMode = false;
+                _isFindBarVisible = true;
+                _showReplaceInFindBar = true;
+              }),
+          const SingleActivator(LogicalKeyboardKey.keyH, meta: true): () =>
+              setState(() {
+                _isPreviewMode = false;
+                _isFindBarVisible = true;
+                _showReplaceInFindBar = true;
+              }),
+          if (_isFocusMode || _isFindBarVisible)
+            const SingleActivator(LogicalKeyboardKey.escape): () => setState(() {
+                  if (_isFindBarVisible) {
+                    _isFindBarVisible = false;
+                  } else if (_isFocusMode) {
+                    _isFocusMode = false;
+                  }
+                }),
         },
         child: Scaffold(
         backgroundColor: bgColor,
@@ -1305,6 +1337,19 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                         ],
                       ),
                     ),
+                  ),
+                ),
+
+              // Find & Replace Floating Bar (Ctrl+F / Ctrl+H)
+              if (_isFindBarVisible && (!_isEncrypted || _isUnlocked))
+                Positioned(
+                  top: 10,
+                  right: _isOutlineVisible ? 256 : 16,
+                  child: EditorFindReplaceBar(
+                    contentController: _contentController,
+                    contentFocusNode: _contentFocusNode,
+                    initialShowReplace: _showReplaceInFindBar,
+                    onClose: () => setState(() => _isFindBarVisible = false),
                   ),
                 ),
 
