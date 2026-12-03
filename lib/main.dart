@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:connected_notebook/core/storage/sqlite_to_markdown_migrator.dart';
 import 'package:connected_notebook/features/notes/di/note_dependency_injection.dart';
 import 'package:connected_notebook/core/theme/theme_provider.dart';
 import 'package:connected_notebook/core/utils/shortcut_manager.dart';
@@ -92,10 +91,6 @@ void main() async {
       ),
     );
   };
-
-  // One-time migration: export legacy SQLite data to markdown files (no-op
-  // after the first successful run or on fresh installs).
-  await SqliteToMarkdownMigrator().migrateIfNeeded();
 
   // Initialize theme provider BEFORE app starts to prevent white flash
   final themeProvider = ThemeProvider();
