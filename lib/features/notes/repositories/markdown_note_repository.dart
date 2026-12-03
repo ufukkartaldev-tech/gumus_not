@@ -63,6 +63,15 @@ class MarkdownNoteRepository implements NoteRepository {
 
   final Map<String, _CachedNoteEntry> _fileCache = {};
   final Map<int, String> _idToFilePath = {};
+
+  /// Incremental in-memory inverted link index (encrypted notes excluded):
+  /// - [_outgoingIndex]: `noteId` -> normalized (`trim().toLowerCase()`) target titles
+  /// - [_backlinkIndex]: normalized target title -> source `noteId`s
+  final Map<String, Set<String>> _outgoingIndex = {};
+  final Map<String, Set<String>> _backlinkIndex = {};
+  final Map<String, Set<int>> _titleToNoteIds = {};
+  final Map<String, String> _indexedTitleByNoteId = {};
+
   List<Note>? _sortedCache;
   DateTime? _lastDirectorySync;
   int _debugDiskReadCount = 0;
@@ -75,9 +84,86 @@ class MarkdownNoteRepository implements NoteRepository {
   @visibleForTesting
   int get debugDuplicateIdRepairs => _debugDuplicateIdRepairs;
 
+  @visibleForTesting
+  Map<String, Set<String>> get debugOutgoingIndex => {
+        for (final e in _outgoingIndex.entries) e.key: Set<String>.unmodifiable(e.value),
+      };
+
+  @visibleForTesting
+  Map<String, Set<String>> get debugBacklinkIndex => {
+        for (final e in _backlinkIndex.entries) e.key: Set<String>.unmodifiable(e.value),
+      };
+
   bool get _isAvailable => !kIsWeb;
 
   String _normPath(String path) => p.normalize(path).toLowerCase();
+
+  static String _normalizeTitle(String title) => title.trim().toLowerCase();
+
+  Note? _cachedNoteById(int id) {
+    final path = _idToFilePath[id];
+    if (path == null) return null;
+    return _fileCache[_normPath(path)]?.note;
+  }
+
+  void _removeNoteFromLinkIndex(int noteId) {
+    final idKey = noteId.toString();
+
+    final previousTargets = _outgoingIndex.remove(idKey);
+    if (previousTargets != null) {
+      for (final targetTitle in previousTargets) {
+        final sources = _backlinkIndex[targetTitle];
+        if (sources != null) {
+          sources.remove(idKey);
+          if (sources.isEmpty) {
+            _backlinkIndex.remove(targetTitle);
+          }
+        }
+      }
+    }
+
+    final previousTitle = _indexedTitleByNoteId.remove(idKey);
+    if (previousTitle != null) {
+      final ids = _titleToNoteIds[previousTitle];
+      if (ids != null) {
+        ids.remove(noteId);
+        if (ids.isEmpty) {
+          _titleToNoteIds.remove(previousTitle);
+        }
+      }
+    }
+  }
+
+  void _indexNoteLinks(Note note) {
+    final id = note.id;
+    if (id == null) return;
+    final idKey = id.toString();
+
+    _removeNoteFromLinkIndex(id);
+
+    final normTitle = _normalizeTitle(note.title);
+    if (normTitle.isNotEmpty) {
+      _indexedTitleByNoteId[idKey] = normTitle;
+      _titleToNoteIds.putIfAbsent(normTitle, () => <int>{}).add(id);
+    }
+
+    // Encrypted notes never contribute outgoing or incoming link entries.
+    if (note.isEncrypted) return;
+
+    final targets = <String>{};
+    for (final rawLink in note.extractLinks()) {
+      final normTarget = _normalizeTitle(rawLink);
+      if (normTarget.isNotEmpty) {
+        targets.add(normTarget);
+      }
+    }
+
+    if (targets.isEmpty) return;
+    _outgoingIndex[idKey] = targets;
+    for (final targetTitle in targets) {
+      _backlinkIndex.putIfAbsent(targetTitle, () => <String>{}).add(idKey);
+    }
+  }
 
   /// Forces the next query to rescan the notes directory for external changes.
   void invalidateCache() {
@@ -117,6 +203,11 @@ class MarkdownNoteRepository implements NoteRepository {
       fileStat = await file.stat();
     }
 
+    final previousAtPath = _fileCache[key]?.note;
+    if (previousAtPath?.id != null && previousAtPath!.id != note.id) {
+      _removeNoteFromLinkIndex(previousAtPath.id!);
+    }
+
     _fileCache[key] = _CachedNoteEntry(
       note: note,
       modified: fileStat.modified,
@@ -126,6 +217,7 @@ class MarkdownNoteRepository implements NoteRepository {
     if (note.id != null) {
       _idToFilePath[note.id!] = file.path;
     }
+    _indexNoteLinks(note);
     _sortedCache = null;
     return note;
   }
@@ -151,6 +243,10 @@ class MarkdownNoteRepository implements NoteRepository {
   Future<void> _cacheSavedNote(File file, Note savedNote) async {
     final stat = await file.stat();
     final key = _normPath(file.path);
+    final previousAtPath = _fileCache[key]?.note;
+    if (previousAtPath?.id != null && previousAtPath!.id != savedNote.id) {
+      _removeNoteFromLinkIndex(previousAtPath.id!);
+    }
     _fileCache[key] = _CachedNoteEntry(
       note: savedNote,
       modified: stat.modified,
@@ -160,6 +256,7 @@ class MarkdownNoteRepository implements NoteRepository {
     if (savedNote.id != null) {
       _idToFilePath[savedNote.id!] = file.path;
     }
+    _indexNoteLinks(savedNote);
     _sortedCache = null;
     _lastDirectorySync = DateTime.now();
   }
@@ -168,7 +265,12 @@ class MarkdownNoteRepository implements NoteRepository {
     final key = _normPath(path);
     final removed = _fileCache.remove(key);
     if (removed?.note.id != null) {
-      _idToFilePath.remove(removed!.note.id);
+      final removedId = removed!.note.id!;
+      final currentMapped = _idToFilePath[removedId];
+      if (currentMapped != null && _normPath(currentMapped) == key) {
+        _idToFilePath.remove(removedId);
+        _removeNoteFromLinkIndex(removedId);
+      }
     }
     _sortedCache = null;
   }
@@ -213,9 +315,11 @@ class MarkdownNoteRepository implements NoteRepository {
       for (final stale in staleKeys) {
         final removed = _fileCache.remove(stale);
         if (removed?.note.id != null) {
-          final currentMapped = _idToFilePath[removed!.note.id!];
+          final removedId = removed!.note.id!;
+          final currentMapped = _idToFilePath[removedId];
           if (currentMapped != null && _normPath(currentMapped) == stale) {
-            _idToFilePath.remove(removed.note.id!);
+            _idToFilePath.remove(removedId);
+            _removeNoteFromLinkIndex(removedId);
           }
         }
       }
@@ -467,10 +571,16 @@ class MarkdownNoteRepository implements NoteRepository {
 
     await _syncCacheWithDisk(dir);
 
-    final entries = _fileCache.entries.toList();
-    for (final entry in entries) {
-      final candidate = entry.value.note;
-      if (candidate.id == renamedNoteId || candidate.isEncrypted) continue;
+    final referrerIdKeys =
+        List<String>.from(_backlinkIndex[_normalizeTitle(oldTrimmed)] ?? const []);
+    for (final sourceIdKey in referrerIdKeys) {
+      final sourceId = int.tryParse(sourceIdKey);
+      if (sourceId == null || sourceId == renamedNoteId) continue;
+
+      final candidatePath = _idToFilePath[sourceId];
+      if (candidatePath == null) continue;
+      final candidate = _fileCache[_normPath(candidatePath)]?.note;
+      if (candidate == null || candidate.isEncrypted) continue;
 
       final updatedContent = BacklinkService.rewriteTitleLinksInText(
         candidate.content,
@@ -483,9 +593,7 @@ class MarkdownNoteRepository implements NoteRepository {
         content: updatedContent,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
       );
-      final candidateFile = File(
-        _idToFilePath[candidate.id!] ?? entry.value.path,
-      );
+      final candidateFile = File(candidatePath);
       await _writeAndReplaceOldFile(
         dir: dir,
         noteToSave: updatedNote,
@@ -658,49 +766,64 @@ class MarkdownNoteRepository implements NoteRepository {
 
   @override
   Future<List<Backlink>> getBacklinksForNote(int noteId) async {
-    final allNotes = await getAllNotes();
-    final target = allNotes.where((note) => note.id == noteId).toList();
-    if (target.isEmpty) return [];
+    if (!_isAvailable) return [];
+    final dir = await _notesDir();
+    await _syncCacheWithDisk(dir);
 
-    final targetTitle = target.first.title.trim().toLowerCase();
+    final target = _cachedNoteById(noteId);
+    if (target == null) return [];
+
+    final targetTitle = _normalizeTitle(target.title);
     if (targetTitle.isEmpty) return [];
+
+    final sourceIdKeys = _backlinkIndex[targetTitle];
+    if (sourceIdKeys == null || sourceIdKeys.isEmpty) return [];
+
     final backlinks = <Backlink>[];
-    for (final note in allNotes) {
-      if (note.id == noteId || note.isEncrypted) continue;
-      for (final linkText in note.extractLinks()) {
-        if (linkText.trim().toLowerCase() == targetTitle) {
-          backlinks.add(Backlink(
-            sourceNoteId: note.id ?? -1,
-            targetNoteId: noteId,
-            linkText: linkText,
-            createdAt: note.updatedAt,
-          ));
-        }
-      }
+    for (final sourceIdKey in sourceIdKeys) {
+      final sourceId = int.tryParse(sourceIdKey);
+      if (sourceId == null || sourceId == noteId) continue;
+      final sourceNote = _cachedNoteById(sourceId);
+      if (sourceNote == null || sourceNote.isEncrypted) continue;
+      backlinks.add(Backlink(
+        sourceNoteId: sourceId,
+        targetNoteId: noteId,
+        linkText: target.title,
+        createdAt: sourceNote.updatedAt,
+      ));
     }
     return backlinks;
   }
 
   @override
   Future<List<Backlink>> getOutgoingLinksForNote(int noteId) async {
-    final allNotes = await getAllNotes();
-    final source = allNotes.where((note) => note.id == noteId).toList();
-    if (source.isEmpty || source.first.isEncrypted) return [];
+    if (!_isAvailable) return [];
+    final dir = await _notesDir();
+    await _syncCacheWithDisk(dir);
 
-    final byTitle = <String, Note>{
-      for (final note in allNotes) note.title.trim().toLowerCase(): note,
-    };
+    final source = _cachedNoteById(noteId);
+    if (source == null || source.isEncrypted) return [];
+
+    final targetTitles = _outgoingIndex[noteId.toString()];
+    if (targetTitles == null || targetTitles.isEmpty) return [];
 
     final links = <Backlink>[];
-    for (final linkText in source.first.extractLinks()) {
-      final resolved = byTitle[linkText.trim().toLowerCase()];
-      if (resolved == null || resolved.id == noteId) continue;
-      links.add(Backlink(
-        sourceNoteId: noteId,
-        targetNoteId: resolved.id ?? -1,
-        linkText: linkText,
-        createdAt: source.first.updatedAt,
-      ));
+    final seenTargetIds = <int>{};
+    for (final normTitle in targetTitles) {
+      final candidateIds = _titleToNoteIds[normTitle];
+      if (candidateIds == null || candidateIds.isEmpty) continue;
+      for (final targetId in candidateIds) {
+        if (targetId == noteId || !seenTargetIds.add(targetId)) continue;
+        final targetNote = _cachedNoteById(targetId);
+        if (targetNote == null) continue;
+        links.add(Backlink(
+          sourceNoteId: noteId,
+          targetNoteId: targetId,
+          linkText: targetNote.title,
+          createdAt: source.updatedAt,
+        ));
+        break;
+      }
     }
     return links;
   }

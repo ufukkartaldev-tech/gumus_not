@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/repositories/markdown_note_repository.dart';
+import 'package:connected_notebook/features/notes/services/backlink_service.dart';
 
 void main() {
   late Directory notesDir;
@@ -450,6 +451,133 @@ $body''');
       final frontmatter = raw.substring(0, raw.indexOf('---', 3));
       expect(frontmatter, contains('test'));
       expect(frontmatter, isNot(contains('proje')));
+    });
+  });
+
+  group('MarkdownNoteRepository incremental inverted link index', () {
+    test('builds index once on initial load and answers queries without extra disk reads',
+        () async {
+      final targetId = await repository.addNote(
+        note(title: 'Hedef', content: 'Temel not'),
+      );
+      final sourceId = await repository.addNote(
+        note(title: 'Kaynak', content: 'Bkz. [[ Hedef |takma]]'),
+      );
+
+      final freshRepo = MarkdownNoteRepository(
+        encryptionService: encryptionService,
+        enableGit: false,
+        notesDirResolver: () async => notesDir,
+      );
+
+      final backlinks = await freshRepo.getBacklinksForNote(targetId);
+      final readsAfterWarmup = freshRepo.debugDiskReadCount;
+      expect(readsAfterWarmup, 2);
+      expect(backlinks.map((b) => b.sourceNoteId), [sourceId]);
+
+      final outgoing = await freshRepo.getOutgoingLinksForNote(sourceId);
+      expect(outgoing.map((b) => b.targetNoteId), [targetId]);
+      expect(freshRepo.debugDiskReadCount, readsAfterWarmup);
+
+      final service = BacklinkService(freshRepo);
+      expect((await service.getReferringNotes(targetId)).map((n) => n.id), [sourceId]);
+      expect((await service.getLinkedNotes(sourceId)).map((n) => n.id), [targetId]);
+      expect(freshRepo.debugDiskReadCount, readsAfterWarmup);
+    });
+
+    test('updates index incrementally on addNote and updateNote', () async {
+      final targetA = await repository.addNote(note(title: 'Alfa', content: 'A'));
+      final targetB = await repository.addNote(note(title: 'Beta', content: 'B'));
+      final sourceId = await repository.addNote(
+        note(title: 'Kaynak', content: 'İlk bağlantı [[Alfa]]'),
+      );
+
+      expect(repository.debugOutgoingIndex['$sourceId'], {'alfa'});
+      expect(repository.debugBacklinkIndex['alfa'], {'$sourceId'});
+      expect((await repository.getBacklinksForNote(targetA)).map((b) => b.sourceNoteId), [sourceId]);
+      expect(await repository.getBacklinksForNote(targetB), isEmpty);
+
+      // Replace link from Alfa to Beta
+      final source = (await repository.getNoteById(sourceId))!;
+      await repository.updateNote(source.copyWith(content: 'Yeni bağlantı [[ Beta ]]'));
+
+      expect(repository.debugOutgoingIndex['$sourceId'], {'beta'});
+      expect(repository.debugBacklinkIndex.containsKey('alfa'), isFalse);
+      expect(repository.debugBacklinkIndex['beta'], {'$sourceId'});
+      expect(await repository.getBacklinksForNote(targetA), isEmpty);
+      expect((await repository.getBacklinksForNote(targetB)).map((b) => b.sourceNoteId), [sourceId]);
+
+      // Remove all links
+      final updatedSource = (await repository.getNoteById(sourceId))!;
+      await repository.updateNote(updatedSource.copyWith(content: 'Bağlantısız metin'));
+
+      expect(repository.debugOutgoingIndex.containsKey('$sourceId'), isFalse);
+      expect(repository.debugBacklinkIndex.containsKey('beta'), isFalse);
+      expect(await repository.getOutgoingLinksForNote(sourceId), isEmpty);
+    });
+
+    test('keeps index consistent across title rename and wikilink propagation',
+        () async {
+      final targetId = await repository.addNote(
+        note(title: 'Eski Başlık', content: 'Hedef'),
+      );
+      final referrerId = await repository.addNote(
+        note(title: 'Referans', content: 'Bkz [[Eski Başlık]]'),
+      );
+
+      expect(repository.debugBacklinkIndex['eski başlık'], {'$referrerId'});
+
+      final target = (await repository.getNoteById(targetId))!;
+      await repository.updateNote(target.copyWith(title: 'Yeni Başlık'));
+
+      expect(repository.debugBacklinkIndex.containsKey('eski başlık'), isFalse);
+      expect(repository.debugBacklinkIndex['yeni başlık'], {'$referrerId'});
+      expect(repository.debugOutgoingIndex['$referrerId'], {'yeni başlık'});
+
+      final backlinks = await repository.getBacklinksForNote(targetId);
+      expect(backlinks.map((b) => b.sourceNoteId), [referrerId]);
+      final outgoing = await repository.getOutgoingLinksForNote(referrerId);
+      expect(outgoing.map((b) => b.targetNoteId), [targetId]);
+    });
+
+    test('removes deleted note entries from both outgoing and backlink indexes',
+        () async {
+      final targetId = await repository.addNote(note(title: 'Hedef', content: 'H'));
+      final sourceId = await repository.addNote(
+        note(title: 'Kaynak', content: '[[Hedef]] bağlantısı'),
+      );
+
+      expect(repository.debugOutgoingIndex['$sourceId'], {'hedef'});
+      expect(repository.debugBacklinkIndex['hedef'], {'$sourceId'});
+
+      await repository.deleteNote(sourceId);
+
+      expect(repository.debugOutgoingIndex.containsKey('$sourceId'), isFalse);
+      expect(repository.debugBacklinkIndex.containsKey('hedef'), isFalse);
+      expect(await repository.getBacklinksForNote(targetId), isEmpty);
+    });
+
+    test('excludes encrypted notes from index on add and when toggling encryption',
+        () async {
+      final targetId = await repository.addNote(note(title: 'Hedef', content: 'H'));
+      final encId = await repository.addNote(
+        note(title: 'Gizli', content: '[[Hedef]]', isEncrypted: true),
+      );
+      final toggleId = await repository.addNote(
+        note(title: 'Değişken', content: '[[Hedef]]', isEncrypted: false),
+      );
+
+      expect(repository.debugOutgoingIndex.containsKey('$encId'), isFalse);
+      expect(repository.debugBacklinkIndex['hedef'], {'$toggleId'});
+
+      // Encrypting an existing note removes its links from the index immediately.
+      final plain = (await repository.getNoteById(toggleId))!;
+      await repository.updateNote(plain.copyWith(isEncrypted: true));
+
+      expect(repository.debugOutgoingIndex.containsKey('$toggleId'), isFalse);
+      expect(repository.debugBacklinkIndex.containsKey('hedef'), isFalse);
+      expect(await repository.getBacklinksForNote(targetId), isEmpty);
+      expect(await repository.getOutgoingLinksForNote(toggleId), isEmpty);
     });
   });
 }

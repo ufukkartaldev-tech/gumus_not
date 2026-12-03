@@ -1,4 +1,5 @@
 import '../models/note_model.dart';
+import '../repositories/markdown_note_repository.dart';
 import '../repositories/note_repository.dart';
 
 /// Service for managing backlinks between notes
@@ -75,8 +76,26 @@ class BacklinkService {
     return updatedCount;
   }
 
-  /// Get all notes that link to the specified note (`O(N)` single pass)
+  /// Get all notes that link to the specified note.
+  ///
+  /// Uses the repository's in-memory inverted index in O(1) lookup time when
+  /// backed by [MarkdownNoteRepository], falling back to an `O(N)` scan for
+  /// other [NoteRepository] implementations.
   Future<List<Note>> getReferringNotes(int noteId) async {
+    if (_repository is MarkdownNoteRepository) {
+      final backlinks = await _repository.getBacklinksForNote(noteId);
+      final referringNotes = <Note>[];
+      final seenIds = <int>{};
+      for (final link in backlinks) {
+        if (!seenIds.add(link.sourceNoteId)) continue;
+        final source = await _repository.getNoteById(link.sourceNoteId);
+        if (source != null && !source.isEncrypted) {
+          referringNotes.add(source);
+        }
+      }
+      return referringNotes;
+    }
+
     final allNotes = await _repository.getAllNotes();
     final target = allNotes.where((n) => n.id == noteId).firstOrNull;
     if (target == null) return [];
@@ -96,8 +115,26 @@ class BacklinkService {
     return referringNotes;
   }
 
-  /// Get all notes that the specified note links to (`O(N)` with title index map)
+  /// Get all notes that the specified note links to.
+  ///
+  /// Uses the repository's in-memory inverted index in O(1) lookup time when
+  /// backed by [MarkdownNoteRepository], falling back to an `O(N)` scan for
+  /// other [NoteRepository] implementations.
   Future<List<Note>> getLinkedNotes(int noteId) async {
+    if (_repository is MarkdownNoteRepository) {
+      final outgoing = await _repository.getOutgoingLinksForNote(noteId);
+      final linkedNotes = <Note>[];
+      final seenIds = <int>{};
+      for (final link in outgoing) {
+        if (!seenIds.add(link.targetNoteId)) continue;
+        final target = await _repository.getNoteById(link.targetNoteId);
+        if (target != null) {
+          linkedNotes.add(target);
+        }
+      }
+      return linkedNotes;
+    }
+
     final note = await _repository.getNoteById(noteId);
     if (note == null || note.isEncrypted) return [];
 

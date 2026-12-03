@@ -45,7 +45,7 @@ This document describes the Clean Architecture and local-first Markdown persiste
 * **`EmergencyDraftStore`** (`services/emergency_draft_store.dart`): Persists crash-recovery copies of unsaved editor text without leaving plaintext copies of vault notes on disk.
 
 ### Link Resolution Rules
-Backlinks are never persisted; they are derived from note content on every query. `MarkdownNoteRepository` and `BacklinkService` share these rules:
+Backlinks are never persisted on disk; `MarkdownNoteRepository` maintains an incremental in-memory inverted index (`_outgoingIndex` and `_backlinkIndex`) alongside its file cache so `getBacklinksForNote`, `getOutgoingLinksForNote`, `_propagateTitleRename`, and `BacklinkService` resolve link relations in O(1) lookup time without scanning the entire vault. `MarkdownNoteRepository` and `BacklinkService` share these rules:
 * Links are parsed by `Note.extractLinks()`, which supports `[[Title]]` and `[[Title|Alias]]`.
 * Link targets and note titles are compared trimmed and case-insensitively.
 * Encrypted notes never contribute links: they are skipped as backlink sources and report no outgoing links, because their body is ciphertext (or a legacy plaintext body that must stay private while locked).
