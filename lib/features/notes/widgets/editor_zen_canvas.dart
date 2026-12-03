@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:connected_notebook/core/utils/markdown_cleaner.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_backlink_section.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_bottom_sheets.dart';
@@ -146,7 +147,7 @@ class EditorZenCanvas extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
 
-                // Tags chips
+                // Tags chips (frontmatter + live inline #hashtags)
                 ...nonMoodTags.map(
                   (tag) => Container(
                     margin: const EdgeInsets.only(right: 6),
@@ -165,6 +166,52 @@ class EditorZenCanvas extends StatelessWidget {
                     ),
                   ),
                 ),
+
+                if (!isLocked)
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: contentController,
+                    builder: (context, value, _) {
+                      final frontmatterLower =
+                          nonMoodTags.map((t) => t.toLowerCase()).toSet();
+                      final inlineTags = MarkdownCleaner.extractHashtags(
+                        value.text,
+                      ).where((t) => !frontmatterLower.contains(t)).toList();
+
+                      if (inlineTags.isEmpty) return const SizedBox.shrink();
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: inlineTags
+                            .map(
+                              (tag) => Container(
+                                margin: const EdgeInsets.only(right: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: theme.colorScheme.primary
+                                        .withValues(alpha: 0.45),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  '#$tag',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: theme.colorScheme.primary
+                                        .withValues(alpha: 0.9),
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
+                  ),
 
                 // Add Tag Chip
                 InkWell(

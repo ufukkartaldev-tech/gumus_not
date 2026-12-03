@@ -179,6 +179,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   }
 
   bool _isPreviewMode = false;
+  bool _isSplitPreview = false;
   bool _isFocusMode = false;
   bool _isLoading = false;
   bool _isEncrypted = false;
@@ -994,6 +995,11 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 800;
+    final canSplitPreview = width >= 1200;
+    final showSplitPreview = canSplitPreview &&
+        _isSplitPreview &&
+        !_isPreviewMode &&
+        (!_isEncrypted || _isUnlocked);
     final hasSelection = _hasSelection;
 
     final statusLabel = _isAutoSaving
@@ -1049,6 +1055,8 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                 isEncrypted: _isEncrypted,
                 isUnlocked: _isUnlocked,
                 isPreviewMode: _isPreviewMode,
+                isSplitPreview: _isSplitPreview,
+                canShowSplitPreview: canSplitPreview,
                 isRecording: _isRecording,
                 isAiLoading: _isAiLoading,
                 selectedColor: _selectedColor,
@@ -1058,6 +1066,10 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                 onBackPressed: _handleBackOrCancel,
                 onToggleEncryption: _toggleEncryption,
                 onTogglePreview: () => setState(() => _isPreviewMode = !_isPreviewMode),
+                onToggleSplitPreview: () => setState(() {
+                  _isPreviewMode = false;
+                  _isSplitPreview = !_isSplitPreview;
+                }),
                 onToggleVoiceRecording: _toggleVoiceRecording,
                 onShowAiMenu: _showAiAssistantMenu,
                 onSaveNote: _saveNote,
@@ -1097,33 +1109,75 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                   tag: 'note_${_persistedNoteId ?? widget.note?.id ?? 'new_$_createdAt'}',
                   child: Material(
                     color: Colors.transparent,
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 860),
-                        child: _isPreviewMode
-                            ? _buildPreview()
-                            : EditorZenCanvas(
-                                titleController: _titleController,
-                                titleFocusNode: _titleFocusNode,
-                                contentController: _contentController,
-                                contentFocusNode: _contentFocusNode,
-                                emojiIcon: _emojiIcon,
-                                tags: _tags,
-                                currentNote: _buildCurrentNoteSnapshot(),
-                                isLocked: _isEncrypted && !_isUnlocked,
-                                onUnlockVault: _unlockVault,
-                                onSelectBacklinkNote: (note) {
-                                  Navigator.of(context).pushNamed(
-                                    '/note-editor',
-                                    arguments: note,
-                                  );
-                                },
-                                onShowEmojiPicker: _showEmojiPicker,
-                                onShowColorPicker: _showColorPicker,
-                                onShowTagSheet: _showTagAndMoodSheet,
+                    child: showSplitPreview
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: EditorZenCanvas(
+                                  titleController: _titleController,
+                                  titleFocusNode: _titleFocusNode,
+                                  contentController: _contentController,
+                                  contentFocusNode: _contentFocusNode,
+                                  emojiIcon: _emojiIcon,
+                                  tags: _tags,
+                                  currentNote: _buildCurrentNoteSnapshot(),
+                                  isLocked: _isEncrypted && !_isUnlocked,
+                                  onUnlockVault: _unlockVault,
+                                  onSelectBacklinkNote: (note) {
+                                    Navigator.of(context).pushNamed(
+                                      '/note-editor',
+                                      arguments: note,
+                                    );
+                                  },
+                                  onShowEmojiPicker: _showEmojiPicker,
+                                  onShowColorPicker: _showColorPicker,
+                                  onShowTagSheet: _showTagAndMoodSheet,
+                                ),
                               ),
-                      ),
-                    ),
+                              VerticalDivider(
+                                width: 1,
+                                color: theme.dividerColor
+                                    .withValues(alpha: isDark ? 0.14 : 0.2),
+                              ),
+                              Expanded(
+                                child: AnimatedBuilder(
+                                  animation: Listenable.merge([
+                                    _titleController,
+                                    _contentController,
+                                  ]),
+                                  builder: (_, _) => _buildPreview(),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 860),
+                              child: _isPreviewMode
+                                  ? _buildPreview()
+                                  : EditorZenCanvas(
+                                      titleController: _titleController,
+                                      titleFocusNode: _titleFocusNode,
+                                      contentController: _contentController,
+                                      contentFocusNode: _contentFocusNode,
+                                      emojiIcon: _emojiIcon,
+                                      tags: _tags,
+                                      currentNote: _buildCurrentNoteSnapshot(),
+                                      isLocked: _isEncrypted && !_isUnlocked,
+                                      onUnlockVault: _unlockVault,
+                                      onSelectBacklinkNote: (note) {
+                                        Navigator.of(context).pushNamed(
+                                          '/note-editor',
+                                          arguments: note,
+                                        );
+                                      },
+                                      onShowEmojiPicker: _showEmojiPicker,
+                                      onShowColorPicker: _showColorPicker,
+                                      onShowTagSheet: _showTagAndMoodSheet,
+                                    ),
+                            ),
+                          ),
                   ),
                 ),
               ),

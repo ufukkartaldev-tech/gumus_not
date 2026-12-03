@@ -10,6 +10,8 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool isEncrypted;
   final bool isUnlocked;
   final bool isPreviewMode;
+  final bool isSplitPreview;
+  final bool canShowSplitPreview;
   final bool isRecording;
   final bool isAiLoading;
   final int? selectedColor;
@@ -20,6 +22,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onBackPressed;
   final VoidCallback onToggleEncryption;
   final VoidCallback onTogglePreview;
+  final VoidCallback? onToggleSplitPreview;
   final VoidCallback onToggleVoiceRecording;
   final VoidCallback onShowAiMenu;
   final VoidCallback onSaveNote;
@@ -41,6 +44,8 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.isEncrypted,
     required this.isUnlocked,
     required this.isPreviewMode,
+    this.isSplitPreview = false,
+    this.canShowSplitPreview = false,
     required this.isRecording,
     required this.isAiLoading,
     required this.selectedColor,
@@ -50,6 +55,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onBackPressed,
     required this.onToggleEncryption,
     required this.onTogglePreview,
+    this.onToggleSplitPreview,
     required this.onToggleVoiceRecording,
     required this.onShowAiMenu,
     required this.onSaveNote,
@@ -99,6 +105,21 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: isPreviewMode ? 'Düzenleme Modu' : 'Tam Önizleme',
         ),
 
+        // Desktop Split View (Side-by-Side Live Preview) Toggle
+        if (canShowSplitPreview && onToggleSplitPreview != null)
+          IconButton(
+            icon: Icon(
+              Icons.vertical_split_rounded,
+              color: isSplitPreview && !isPreviewMode
+                  ? theme.colorScheme.primary
+                  : null,
+            ),
+            onPressed: onToggleSplitPreview,
+            tooltip: isSplitPreview
+                ? 'Bölünmüş Görünümü Kapat'
+                : 'Yan Yana Canlı Önizleme',
+          ),
+
         // Voice Note Toggle
         IconButton(
           icon: Icon(
@@ -113,7 +134,12 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(
           icon: isAiLoading
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.auto_awesome, color: Colors.deepPurple),
+              : Icon(
+                  Icons.auto_awesome,
+                  color: theme.brightness == Brightness.dark
+                      ? theme.colorScheme.secondary
+                      : Colors.deepPurple,
+                ),
           onPressed: isAiLoading ? null : onShowAiMenu,
           tooltip: 'Yapay Zeka Asistanı',
         ),
