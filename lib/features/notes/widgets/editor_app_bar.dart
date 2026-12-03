@@ -17,6 +17,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int? selectedColor;
   final bool isPomodoroVisible;
   final bool isCrossReferenceVisible;
+  final bool isOutlineVisible;
   final bool canShowBacklinks;
 
   final VoidCallback onBackPressed;
@@ -30,6 +31,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onShowTagSheet;
   final VoidCallback onTogglePomodoro;
   final VoidCallback onToggleBacklinks;
+  final VoidCallback? onToggleOutline;
   final VoidCallback onExportPdf;
   final VoidCallback onExportLatex;
   final VoidCallback onShare;
@@ -51,6 +53,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.selectedColor,
     required this.isPomodoroVisible,
     required this.isCrossReferenceVisible,
+    this.isOutlineVisible = false,
     required this.canShowBacklinks,
     required this.onBackPressed,
     required this.onToggleEncryption,
@@ -63,6 +66,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onShowTagSheet,
     required this.onTogglePomodoro,
     required this.onToggleBacklinks,
+    this.onToggleOutline,
     required this.onExportPdf,
     required this.onExportLatex,
     required this.onShare,
@@ -190,6 +194,9 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
               case 'backlinks':
                 onToggleBacklinks();
                 break;
+              case 'outline':
+                onToggleOutline?.call();
+                break;
               case 'pdf':
                 onExportPdf();
                 break;
@@ -245,6 +252,21 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
                 ],
               ),
             ),
+            if (onToggleOutline != null)
+              PopupMenuItem(
+                value: 'outline',
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.toc_rounded,
+                      size: 20,
+                      color: isOutlineVisible ? theme.colorScheme.primary : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(isOutlineVisible ? 'İçindekileri Gizle' : 'İçindekiler (Outline)'),
+                  ],
+                ),
+              ),
             if (canShowBacklinks)
               PopupMenuItem(
                 value: 'backlinks',

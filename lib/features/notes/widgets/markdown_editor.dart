@@ -22,6 +22,7 @@ import 'package:connected_notebook/features/notes/widgets/editor_ai_sheet.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_app_bar.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_bottom_sheets.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_media_dialogs.dart';
+import 'package:connected_notebook/features/notes/widgets/editor_outline_panel.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_preview_pane.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_status_bar.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_vault_dialogs.dart';
@@ -180,6 +181,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
 
   bool _isPreviewMode = false;
   bool _isSplitPreview = false;
+  bool _isOutlineVisible = false;
   bool _isFocusMode = false;
   bool _isLoading = false;
   bool _isEncrypted = false;
@@ -1069,6 +1071,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                 selectedColor: _selectedColor,
                 isPomodoroVisible: _isPomodoroVisible,
                 isCrossReferenceVisible: _isCrossReferenceVisible,
+                isOutlineVisible: _isOutlineVisible,
                 canShowBacklinks: widget.note != null || _persistedNoteId != null,
                 onBackPressed: _handleBackOrCancel,
                 onToggleEncryption: _toggleEncryption,
@@ -1084,6 +1087,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                 onShowTagSheet: _showTagAndMoodSheet,
                 onTogglePomodoro: () => setState(() => _isPomodoroVisible = !_isPomodoroVisible),
                 onToggleBacklinks: () => setState(() => _isCrossReferenceVisible = !_isCrossReferenceVisible),
+                onToggleOutline: () => setState(() => _isOutlineVisible = !_isOutlineVisible),
                 onExportPdf: _exportToPdf,
                 onExportLatex: () {
                   Navigator.of(context).push(
@@ -1300,6 +1304,31 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                           ),
                         ],
                       ),
+                    ),
+                  ),
+                ),
+
+              // Markdown Heading Outline Side Panel
+              if (_isOutlineVisible && !_isFocusMode && (!_isEncrypted || _isUnlocked))
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
+                  child: AnimatedBuilder(
+                    animation: _contentController,
+                    builder: (_, _) => EditorOutlinePanel(
+                      content: _contentController.text,
+                      onClose: () => setState(() => _isOutlineVisible = false),
+                      onSelectHeading: (heading) {
+                        if (_isPreviewMode) {
+                          setState(() => _isPreviewMode = false);
+                        }
+                        final safeOffset = heading.offset
+                            .clamp(0, _contentController.text.length);
+                        _contentController.selection =
+                            TextSelection.collapsed(offset: safeOffset);
+                        _contentFocusNode.requestFocus();
+                      },
                     ),
                   ),
                 ),
