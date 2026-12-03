@@ -146,6 +146,7 @@ class MarkdownCleaner {
   ///
   /// Returned tags are lower-cased and de-duplicated in order of appearance.
   static List<String> extractHashtags(String markdown) {
+    if (!markdown.contains('#')) return const [];
     final tags = <String>{};
     String? openFence;
 
