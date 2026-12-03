@@ -638,6 +638,11 @@ class MarkdownNoteRepository implements NoteRepository {
   }
 
   // Backlinks are derived from content; there is nothing to persist.
+  //
+  // Matching rules mirror `BacklinkService`: titles are compared trimmed and
+  // case-insensitively, and encrypted notes never contribute links because
+  // their body is ciphertext (or a legacy plaintext body that must stay
+  // private while the note is locked).
 
   @override
   Future<List<Backlink>> getBacklinksForNote(int noteId) async {
@@ -645,12 +650,13 @@ class MarkdownNoteRepository implements NoteRepository {
     final target = allNotes.where((note) => note.id == noteId).toList();
     if (target.isEmpty) return [];
 
-    final targetTitle = target.first.title.toLowerCase();
+    final targetTitle = target.first.title.trim().toLowerCase();
+    if (targetTitle.isEmpty) return [];
     final backlinks = <Backlink>[];
     for (final note in allNotes) {
-      if (note.id == noteId) continue;
+      if (note.id == noteId || note.isEncrypted) continue;
       for (final linkText in note.extractLinks()) {
-        if (linkText.toLowerCase() == targetTitle) {
+        if (linkText.trim().toLowerCase() == targetTitle) {
           backlinks.add(Backlink(
             sourceNoteId: note.id ?? -1,
             targetNoteId: noteId,
@@ -667,15 +673,15 @@ class MarkdownNoteRepository implements NoteRepository {
   Future<List<Backlink>> getOutgoingLinksForNote(int noteId) async {
     final allNotes = await getAllNotes();
     final source = allNotes.where((note) => note.id == noteId).toList();
-    if (source.isEmpty) return [];
+    if (source.isEmpty || source.first.isEncrypted) return [];
 
     final byTitle = <String, Note>{
-      for (final note in allNotes) note.title.toLowerCase(): note,
+      for (final note in allNotes) note.title.trim().toLowerCase(): note,
     };
 
     final links = <Backlink>[];
     for (final linkText in source.first.extractLinks()) {
-      final resolved = byTitle[linkText.toLowerCase()];
+      final resolved = byTitle[linkText.trim().toLowerCase()];
       if (resolved == null || resolved.id == noteId) continue;
       links.add(Backlink(
         sourceNoteId: noteId,

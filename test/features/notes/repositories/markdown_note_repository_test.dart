@@ -360,5 +360,65 @@ eski düz metin''');
       expect(freshRepository.debugDuplicateIdRepairs, 0);
     });
   });
+
+  group('MarkdownNoteRepository link queries', () {
+    /// Writes a legacy note whose body is plaintext despite the encrypted
+    /// flag, so its `[[links]]` would be visible to a naive parser.
+    Future<int> addLegacyEncryptedNote(String title, String body) async {
+      final id = await repository.addNote(
+        note(title: title, content: body, isEncrypted: true),
+      );
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await File(p.join(notesDir.path, '$title.md')).writeAsString('''
+---
+id: $id
+title: "$title"
+createdAt: $now
+updatedAt: $now
+isEncrypted: true
+folderName: "Test"
+---
+$body''');
+      repository.invalidateCache();
+      return id;
+    }
+
+    test('backlinks ignore encrypted source notes', () async {
+      final targetId = await repository.addNote(
+        note(title: 'Hedef', content: 'hedef içerik'),
+      );
+      final plainId = await repository.addNote(
+        note(title: 'Açık Kaynak', content: 'Bkz. [[ Hedef |takma ad]]'),
+      );
+      await addLegacyEncryptedNote('Gizli Kaynak', 'Gizli [[Hedef]] bağlantısı');
+
+      final backlinks = await repository.getBacklinksForNote(targetId);
+
+      expect(backlinks.map((b) => b.sourceNoteId), [plainId]);
+    });
+
+    test('outgoing links of an encrypted note are not exposed', () async {
+      await repository.addNote(note(title: 'Hedef', content: 'hedef içerik'));
+      final encId = await addLegacyEncryptedNote(
+        'Gizli Kaynak',
+        'Gizli [[Hedef]] bağlantısı',
+      );
+
+      expect(await repository.getOutgoingLinksForNote(encId), isEmpty);
+    });
+
+    test('outgoing links resolve titles trimmed and case-insensitively', () async {
+      final targetId = await repository.addNote(
+        note(title: 'Hedef Not', content: 'hedef içerik'),
+      );
+      final sourceId = await repository.addNote(
+        note(title: 'Kaynak', content: 'Bkz. [[ hedef not ]]'),
+      );
+
+      final links = await repository.getOutgoingLinksForNote(sourceId);
+
+      expect(links.map((l) => l.targetNoteId), [targetId]);
+    });
+  });
 }
 
