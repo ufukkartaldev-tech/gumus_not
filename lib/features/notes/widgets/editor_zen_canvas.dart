@@ -1,11 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:connected_notebook/core/utils/markdown_cleaner.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
+import 'package:connected_notebook/features/notes/providers/note_provider.dart';
+import 'package:connected_notebook/features/notes/widgets/editor_autocomplete_overlay.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_backlink_section.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_bottom_sheets.dart';
 
-/// The Content-First Zen Mode Canvas: Notion-style large header, metadata strip, and seamless text editor.
-class EditorZenCanvas extends StatelessWidget {
+/// The Content-First Zen Mode Canvas: Notion-style large header, metadata strip,
+/// seamless text editor, and cursor-anchored `[[wikilink]]` / `#tag` autocomplete.
+class EditorZenCanvas extends StatefulWidget {
   final TextEditingController titleController;
   final FocusNode titleFocusNode;
   final TextEditingController contentController;
@@ -38,12 +45,254 @@ class EditorZenCanvas extends StatelessWidget {
   });
 
   @override
+  State<EditorZenCanvas> createState() => _EditorZenCanvasState();
+}
+
+class _EditorZenCanvasState extends State<EditorZenCanvas> {
+  final ScrollController _bodyScrollController = ScrollController();
+
+  AutocompleteQuery? _activeQuery;
+  List<AutocompleteSuggestion> _suggestions = const [];
+  int _selectedSuggestionIndex = 0;
+  int? _dismissedTriggerStart;
+  FocusOnKeyEventCallback? _previousKeyEventHandler;
+
+  bool get _hasActivePopup =>
+      _activeQuery != null && _suggestions.isNotEmpty && !widget.isLocked;
+
+  @override
+  void initState() {
+    super.initState();
+    _attachListeners(widget.contentController, widget.contentFocusNode);
+  }
+
+  @override
+  void didUpdateWidget(covariant EditorZenCanvas oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.contentController != widget.contentController ||
+        oldWidget.contentFocusNode != widget.contentFocusNode) {
+      _detachListeners(oldWidget.contentController, oldWidget.contentFocusNode);
+      _attachListeners(widget.contentController, widget.contentFocusNode);
+    }
+    if (widget.isLocked && _activeQuery != null) {
+      _clearAutocomplete();
+    }
+  }
+
+  @override
+  void dispose() {
+    _detachListeners(widget.contentController, widget.contentFocusNode);
+    _bodyScrollController.dispose();
+    super.dispose();
+  }
+
+  void _attachListeners(
+    TextEditingController controller,
+    FocusNode focusNode,
+  ) {
+    controller.addListener(_refreshAutocomplete);
+    focusNode.addListener(_handleFocusChange);
+    _previousKeyEventHandler = focusNode.onKeyEvent;
+    focusNode.onKeyEvent = _handleContentKeyEvent;
+  }
+
+  void _detachListeners(
+    TextEditingController controller,
+    FocusNode focusNode,
+  ) {
+    controller.removeListener(_refreshAutocomplete);
+    focusNode.removeListener(_handleFocusChange);
+    if (focusNode.onKeyEvent == _handleContentKeyEvent) {
+      focusNode.onKeyEvent = _previousKeyEventHandler;
+    }
+    _previousKeyEventHandler = null;
+  }
+
+  void _handleFocusChange() {
+    if (!widget.contentFocusNode.hasFocus) {
+      _clearAutocomplete();
+    } else {
+      _refreshAutocomplete();
+    }
+  }
+
+  void _clearAutocomplete() {
+    if (_activeQuery == null && _suggestions.isEmpty) return;
+    setState(() {
+      _activeQuery = null;
+      _suggestions = const [];
+      _selectedSuggestionIndex = 0;
+    });
+  }
+
+  void _refreshAutocomplete() {
+    if (!mounted || widget.isLocked || !widget.contentFocusNode.hasFocus) {
+      if (_activeQuery != null) _clearAutocomplete();
+      return;
+    }
+
+    final query = EditorAutocompleteLogic.detectTrigger(
+      widget.contentController.text,
+      widget.contentController.selection,
+    );
+
+    if (query == null) {
+      _dismissedTriggerStart = null;
+      if (_activeQuery != null || _suggestions.isNotEmpty) {
+        _clearAutocomplete();
+      }
+      return;
+    }
+
+    if (_dismissedTriggerStart == query.triggerStart) {
+      return;
+    }
+
+    NoteProvider? noteProvider;
+    try {
+      noteProvider = Provider.of<NoteProvider?>(context, listen: false);
+    } catch (_) {
+      noteProvider = null;
+    }
+
+    final suggestions = noteProvider == null
+        ? const <AutocompleteSuggestion>[]
+        : query.kind == AutocompleteTriggerKind.wikilink
+            ? EditorAutocompleteLogic.buildWikilinkSuggestions(
+                notes: noteProvider.notes,
+                query: query.query,
+                excludeNoteId: widget.currentNote.id,
+              )
+            : EditorAutocompleteLogic.buildTagSuggestions(
+                tagFrequency: noteProvider.tagFrequency,
+                query: query.query,
+              );
+
+    setState(() {
+      _activeQuery = query;
+      _suggestions = suggestions;
+      _selectedSuggestionIndex = suggestions.isEmpty
+          ? 0
+          : _selectedSuggestionIndex.clamp(0, suggestions.length - 1);
+    });
+  }
+
+  void _applySuggestion(AutocompleteSuggestion suggestion) {
+    final active = _activeQuery;
+    if (active == null) return;
+
+    final updated = EditorAutocompleteLogic.applySuggestion(
+      text: widget.contentController.text,
+      activeQuery: active,
+      suggestion: suggestion.value,
+    );
+    _dismissedTriggerStart = null;
+    widget.contentController.value = updated;
+    _clearAutocomplete();
+    widget.contentFocusNode.requestFocus();
+  }
+
+  KeyEventResult _handleContentKeyEvent(FocusNode node, KeyEvent event) {
+    if (_hasActivePopup && (event is KeyDownEvent || event is KeyRepeatEvent)) {
+      final key = event.logicalKey;
+      if (key == LogicalKeyboardKey.arrowDown) {
+        setState(() {
+          _selectedSuggestionIndex =
+              (_selectedSuggestionIndex + 1) % _suggestions.length;
+        });
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowUp) {
+        setState(() {
+          _selectedSuggestionIndex =
+              (_selectedSuggestionIndex - 1 + _suggestions.length) %
+                  _suggestions.length;
+        });
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.enter ||
+          key == LogicalKeyboardKey.numpadEnter ||
+          key == LogicalKeyboardKey.tab) {
+        _applySuggestion(_suggestions[_selectedSuggestionIndex]);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.escape) {
+        _dismissedTriggerStart = _activeQuery?.triggerStart;
+        _clearAutocomplete();
+        return KeyEventResult.handled;
+      }
+    }
+
+    final previous = _previousKeyEventHandler;
+    if (previous != null) {
+      return previous(node, event);
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Offset _computePopupOrigin({
+    required BoxConstraints constraints,
+    required double horizontalPadding,
+    required TextStyle? bodyStyle,
+  }) {
+    final text = widget.contentController.text;
+    final caretIndex =
+        (_activeQuery?.cursorOffset ?? 0).clamp(0, text.length);
+
+    final textWidth =
+        math.max(0.0, constraints.maxWidth - (horizontalPadding * 2));
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: bodyStyle),
+      textDirection: Directionality.of(context),
+    )..layout(maxWidth: textWidth);
+    final caretOffset = painter.getOffsetForCaret(
+      TextPosition(offset: caretIndex),
+      Rect.zero,
+    );
+    painter.dispose();
+
+    final scrollOffset =
+        _bodyScrollController.hasClients ? _bodyScrollController.offset : 0.0;
+    final caretTop = caretOffset.dy - scrollOffset;
+
+    final maxLeft = math.max(
+      8.0,
+      constraints.maxWidth - EditorAutocompletePopup.popupWidth - 8.0,
+    );
+    final left = (horizontalPadding + caretOffset.dx).clamp(8.0, maxLeft);
+
+    final estimatedHeight = math.min(
+      EditorAutocompletePopup.maxPopupHeight,
+      44.0 + (_suggestions.length * 36.0),
+    );
+    final belowTop = caretTop + 30.0;
+    final double top;
+    if (belowTop + estimatedHeight <= constraints.maxHeight - 8.0) {
+      top = math.max(8.0, belowTop);
+    } else {
+      final aboveTop = caretTop - estimatedHeight - 6.0;
+      top = aboveTop.clamp(
+        8.0,
+        math.max(8.0, constraints.maxHeight - estimatedHeight - 8.0),
+      );
+    }
+
+    return Offset(left, top);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final horizontalPadding =
         MediaQuery.of(context).size.width < 480 ? 16.0 : 28.0;
-    final mood = EditorTagAndMoodSheet.findCurrentMood(tags);
-    final nonMoodTags = tags.where((t) => !t.startsWith('mood:')).toList();
+    final mood = EditorTagAndMoodSheet.findCurrentMood(widget.tags);
+    final nonMoodTags =
+        widget.tags.where((t) => !t.startsWith('mood:')).toList();
+    final bodyStyle = theme.textTheme.bodyLarge?.copyWith(
+      height: 1.7,
+      fontSize: 16.5,
+      letterSpacing: 0.1,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -58,31 +307,36 @@ class EditorZenCanvas extends StatelessWidget {
           ),
           child: Row(
             children: [
-              if (emojiIcon != null)
+              if (widget.emojiIcon != null)
                 GestureDetector(
-                  onTap: onShowEmojiPicker,
-                  child: Text(emojiIcon!, style: const TextStyle(fontSize: 56)),
+                  onTap: widget.onShowEmojiPicker,
+                  child: Text(
+                    widget.emojiIcon!,
+                    style: const TextStyle(fontSize: 56),
+                  ),
                 ),
-              if (emojiIcon == null)
+              if (widget.emojiIcon == null)
                 TextButton.icon(
-                  onPressed: onShowEmojiPicker,
+                  onPressed: widget.onShowEmojiPicker,
                   icon: const Icon(Icons.add_reaction_outlined, size: 18),
                   label: const Text('İkon Ekle'),
                   style: TextButton.styleFrom(
                     foregroundColor: theme.disabledColor,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
               const SizedBox(width: 12),
               TextButton.icon(
-                onPressed: onShowColorPicker,
+                onPressed: widget.onShowColorPicker,
                 icon: const Icon(Icons.color_lens_outlined, size: 18),
                 label: const Text('Renk'),
                 style: TextButton.styleFrom(
                   foregroundColor: theme.disabledColor,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -100,11 +354,11 @@ class EditorZenCanvas extends StatelessWidget {
             4,
           ),
           child: TextField(
-            controller: titleController,
-            focusNode: titleFocusNode,
-            readOnly: isLocked,
+            controller: widget.titleController,
+            focusNode: widget.titleFocusNode,
+            readOnly: widget.isLocked,
             textInputAction: TextInputAction.next,
-            onSubmitted: (_) => contentFocusNode.requestFocus(),
+            onSubmitted: (_) => widget.contentFocusNode.requestFocus(),
             style: theme.textTheme.headlineMedium?.copyWith(
               fontWeight: FontWeight.w800,
               fontSize: 32,
@@ -136,17 +390,20 @@ class EditorZenCanvas extends StatelessWidget {
                 // Mood Chip
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: onShowTagSheet,
+                  onTap: widget.onShowTagSheet,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(mood ?? '😊', style: const TextStyle(fontSize: 14)),
+                        Text(mood ?? '😊',
+                            style: const TextStyle(fontSize: 14)),
                         const SizedBox(width: 4),
                         Text(
                           mood == null ? 'Mod ekle' : 'Mod',
@@ -166,7 +423,8 @@ class EditorZenCanvas extends StatelessWidget {
                 ...nonMoodTags.map(
                   (tag) => Container(
                     margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.primary.withValues(alpha: 0.09),
                       borderRadius: BorderRadius.circular(10),
@@ -182,9 +440,9 @@ class EditorZenCanvas extends StatelessWidget {
                   ),
                 ),
 
-                if (!isLocked)
+                if (!widget.isLocked)
                   ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: contentController,
+                    valueListenable: widget.contentController,
                     builder: (context, value, _) {
                       final frontmatterLower =
                           nonMoodTags.map((t) => t.toLowerCase()).toSet();
@@ -231,11 +489,13 @@ class EditorZenCanvas extends StatelessWidget {
                 // Add Tag Chip
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: onShowTagSheet,
+                  onTap: widget.onShowTagSheet,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: theme.dividerColor.withValues(alpha: 0.2),
@@ -245,7 +505,11 @@ class EditorZenCanvas extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add_rounded, size: 14, color: theme.disabledColor),
+                        Icon(
+                          Icons.add_rounded,
+                          size: 14,
+                          color: theme.disabledColor,
+                        ),
                         const SizedBox(width: 2),
                         Text(
                           'Etiket',
@@ -267,11 +531,12 @@ class EditorZenCanvas extends StatelessWidget {
         const SizedBox(height: 10),
 
         // The Smooth Continuous Canvas Body (No dividers, no boxes)
-        if (isLocked)
+        if (widget.isLocked)
           Expanded(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -304,7 +569,7 @@ class EditorZenCanvas extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton.icon(
-                      onPressed: onUnlockVault,
+                      onPressed: widget.onUnlockVault,
                       icon: const Icon(Icons.lock_open_rounded),
                       label: const Text('Kasayı Aç'),
                       style: ElevatedButton.styleFrom(
@@ -324,39 +589,65 @@ class EditorZenCanvas extends StatelessWidget {
           )
         else
           Expanded(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-              child: TextField(
-                controller: contentController,
-                focusNode: contentFocusNode,
-                maxLines: null,
-                expands: true,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  height: 1.7,
-                  fontSize: 16.5,
-                  letterSpacing: 0.1,
-                ),
-                cursorColor: theme.colorScheme.primary,
-                cursorWidth: 2.2,
-                cursorRadius: const Radius.circular(2),
-                decoration: InputDecoration(
-                  hintText: 'Düşüncelerinizi buraya dökün...',
-                  hintStyle: TextStyle(
-                    color: theme.disabledColor.withValues(alpha: 0.3),
-                    fontStyle: FontStyle.italic,
-                    fontSize: 16,
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.only(bottom: 48),
-                ),
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final popupOrigin = _hasActivePopup
+                    ? _computePopupOrigin(
+                        constraints: constraints,
+                        horizontalPadding: horizontalPadding,
+                        bodyStyle: bodyStyle,
+                      )
+                    : null;
+
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: horizontalPadding),
+                      child: TextField(
+                        controller: widget.contentController,
+                        focusNode: widget.contentFocusNode,
+                        scrollController: _bodyScrollController,
+                        maxLines: null,
+                        expands: true,
+                        style: bodyStyle,
+                        cursorColor: theme.colorScheme.primary,
+                        cursorWidth: 2.2,
+                        cursorRadius: const Radius.circular(2),
+                        decoration: InputDecoration(
+                          hintText: 'Düşüncelerinizi buraya dökün...',
+                          hintStyle: TextStyle(
+                            color: theme.disabledColor.withValues(alpha: 0.3),
+                            fontStyle: FontStyle.italic,
+                            fontSize: 16,
+                          ),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.only(bottom: 48),
+                        ),
+                      ),
+                    ),
+                    if (_hasActivePopup && popupOrigin != null)
+                      Positioned(
+                        left: popupOrigin.dx,
+                        top: popupOrigin.dy,
+                        child: EditorAutocompletePopup(
+                          kind: _activeQuery!.kind,
+                          suggestions: _suggestions,
+                          selectedIndex: _selectedSuggestionIndex,
+                          onSelect: _applySuggestion,
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
 
         // Backlinks Section
         EditorBacklinkSection(
-          currentNoteId: currentNote.id,
-          currentTitle: currentNote.title,
+          currentNoteId: widget.currentNote.id,
+          currentTitle: widget.currentNote.title,
         ),
       ],
     );
