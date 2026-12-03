@@ -21,6 +21,8 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   final GraphController _graphController = GraphController();
   final TransformationController _transformationController =
       TransformationController();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   // Services
   late GraphBuilder _graphBuilder;
@@ -52,6 +54,7 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   @override
   void dispose() {
     _disposeServices();
+    _searchController.dispose();
     _graphController.dispose();
     _transformationController.dispose();
     super.dispose();
@@ -82,11 +85,26 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   }
 
   Future<void> _initializeGraph() async {
-    final notes = Provider.of<NoteProvider>(context, listen: false).notes;
+    await _rebuildGraphForQuery(_searchQuery);
+  }
+
+  Future<void> _rebuildGraphForQuery(String query) async {
+    final allNotes = Provider.of<NoteProvider>(context, listen: false).notes;
+    final trimmed = query.trim().toLowerCase();
+    final filteredNotes = trimmed.isEmpty
+        ? allNotes
+        : allNotes.where((note) {
+            if (note.title.toLowerCase().contains(trimmed)) return true;
+            if (note.allTags.any((t) => t.toLowerCase().contains(trimmed))) {
+              return true;
+            }
+            return false;
+          }).toList();
+
     final screenSize = MediaQuery.of(context).size;
 
-    // Build initial graph
-    final graphData = _graphBuilder.buildFromNotes(notes, screenSize);
+    // Build graph from active notes
+    final graphData = _graphBuilder.buildFromNotes(filteredNotes, screenSize);
     _graphController.updateGraph(
       newNodes: graphData.nodes,
       newEdges: graphData.edges,
@@ -94,6 +112,15 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
 
     // Update painter with new data
     _updatePainter();
+    if (mounted) {
+      setState(() {});
+    }
+
+    if (graphData.nodes.isEmpty) {
+      _physicsTimer?.cancel();
+      _isInitialized = false;
+      return;
+    }
 
     // Initialize physics engine
     await _physicsEngine.initialize(
@@ -107,6 +134,11 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
 
     // Start physics loop
     _startPhysicsLoop();
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _searchQuery = value);
+    _rebuildGraphForQuery(value);
   }
 
   void _updatePainter() {
@@ -259,6 +291,8 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final hasNodes = _graphController.nodes.isNotEmpty;
+    final hasSearchQuery = _searchQuery.trim().isNotEmpty;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -285,6 +319,14 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
           ),
           IconButton(
             icon: Icon(
+              Icons.center_focus_strong_rounded,
+              color: theme.iconTheme.color,
+            ),
+            onPressed: _resetView,
+            tooltip: 'Görünümü Sıfırla',
+          ),
+          IconButton(
+            icon: Icon(
               Icons.zoom_out_map_rounded,
               color: theme.iconTheme.color,
             ),
@@ -298,82 +340,132 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
           ),
         ],
       ),
-      body: GestureDetector(
-        onTapUp: (details) => _interactionHandler.handleTap(details, context),
-        onDoubleTap: _interactionHandler.handleDoubleTap,
-        child: InteractiveViewer(
-          transformationController: _transformationController,
-          boundaryMargin: EdgeInsets.all(GraphConstants.boundaryMargin),
-          minScale: GraphConstants.minScale,
-          maxScale: GraphConstants.maxScale,
-          child: AnimatedBuilder(
-            animation: _graphController,
-            builder: (context, child) {
-              return RepaintBoundary(
-                child: CustomPaint(
-                  painter: _graphPainter,
-                  size: const Size(
-                    GraphConstants.canvasSize,
-                    GraphConstants.canvasSize,
+      body: Stack(
+        children: [
+          if (!hasNodes)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      hasSearchQuery
+                          ? Icons.search_off_rounded
+                          : Icons.hub_outlined,
+                      size: 56,
+                      color: theme.colorScheme.primary.withValues(alpha: 0.6),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      hasSearchQuery
+                          ? 'Eşleşen düğüm bulunamadı'
+                          : 'Bilgi grafiğiniz henüz boş',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      hasSearchQuery
+                          ? '"$_searchQuery" ile eşleşen bir not veya etiket yok.'
+                          : 'Notlarınız arasında [[Başlık]] biçiminde bağlantılar ekleyerek bilgi ağınızı oluşturabilirsiniz.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (hasSearchQuery) ...[
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          _searchController.clear();
+                          _onSearchChanged('');
+                        },
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        label: const Text('Filtreyi Temizle'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            )
+          else
+            GestureDetector(
+              onTapUp: (details) =>
+                  _interactionHandler.handleTap(details, context),
+              onDoubleTap: _interactionHandler.handleDoubleTap,
+              child: InteractiveViewer(
+                transformationController: _transformationController,
+                boundaryMargin: EdgeInsets.all(GraphConstants.boundaryMargin),
+                minScale: GraphConstants.minScale,
+                maxScale: GraphConstants.maxScale,
+                child: AnimatedBuilder(
+                  animation: _graphController,
+                  builder: (context, child) {
+                    return RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _graphPainter,
+                        size: const Size(
+                          GraphConstants.canvasSize,
+                          GraphConstants.canvasSize,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+
+          // Compact floating search / filter bar
+          Positioned(
+            top: 12,
+            left: 16,
+            right: 16,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: Material(
+                  elevation: 3,
+                  borderRadius: BorderRadius.circular(24),
+                  color: theme.cardTheme.color ?? theme.colorScheme.surface,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: theme.dividerColor
+                            .withValues(alpha: isDark ? 0.18 : 0.25),
+                      ),
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: _onSearchChanged,
+                      style: theme.textTheme.bodyMedium,
+                      decoration: InputDecoration(
+                        hintText: 'Düğüm veya etiket filtrele...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        suffixIcon: hasSearchQuery
+                            ? IconButton(
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                tooltip: 'Temizle',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _onSearchChanged('');
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        isDense: true,
+                      ),
+                    ),
                   ),
                 ),
-              );
-            },
-          ),
-        ),
-      ),
-      floatingActionButton: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          FloatingActionButton(
-            mini: true,
-            backgroundColor: theme.cardTheme.color,
-            foregroundColor: theme.primaryColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: theme.dividerColor.withValues(alpha: isDark ? 0.15 : 0.4),
               ),
             ),
-            elevation: 4,
-            onPressed: () => _togglePhysics(!_isPhysicsActive),
-            heroTag: 'physics_toggle',
-            child: Icon(
-              _isPhysicsActive ? Icons.pause_rounded : Icons.play_arrow_rounded,
-            ),
-          ),
-          const SizedBox(height: 8),
-          FloatingActionButton(
-            mini: true,
-            backgroundColor: theme.cardTheme.color,
-            foregroundColor: theme.primaryColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: theme.dividerColor.withValues(alpha: isDark ? 0.15 : 0.4),
-              ),
-            ),
-            elevation: 4,
-            onPressed: _resetView,
-            heroTag: 'reset_view',
-            child: const Icon(Icons.center_focus_strong_rounded),
-          ),
-          const SizedBox(height: 8),
-          FloatingActionButton(
-            mini: true,
-            backgroundColor: theme.cardTheme.color,
-            foregroundColor: theme.primaryColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: theme.dividerColor.withValues(alpha: isDark ? 0.15 : 0.4),
-              ),
-            ),
-            elevation: 4,
-            onPressed: _zoomToFit,
-            heroTag: 'zoom_fit',
-            child: const Icon(Icons.zoom_out_map_rounded),
           ),
         ],
       ),
