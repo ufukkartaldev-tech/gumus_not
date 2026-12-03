@@ -43,11 +43,15 @@ class GraphBuilder {
       );
       
       final noteId = note.id.toString();
+      final primaryTag = note.allTags.firstWhereOrNull(
+        (t) => t != 'sabit' && !t.startsWith('mood:') && t.trim().isNotEmpty,
+      );
       nodeMap[noteId] = GraphNode(
         id: noteId,
         label: note.title.isNotEmpty ? note.title : 'Adsız',
         position: initialPos,
         noteId: note.id,
+        primaryTag: primaryTag,
       );
     }
   }

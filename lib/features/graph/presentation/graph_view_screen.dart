@@ -23,6 +23,8 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
       TransformationController();
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  String? _focusedNodeId;
+  Set<String> _highlightedNodeIds = const {};
 
   // Services
   late GraphBuilder _graphBuilder;
@@ -141,6 +143,25 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
     _rebuildGraphForQuery(value);
   }
 
+  void _setFocusedNode(GraphNode? node) {
+    final nextId = node?.id;
+    if (nextId == _focusedNodeId) return;
+
+    final neighbors = <String>{};
+    if (node != null) {
+      neighbors.add(node.id);
+      for (final neighbor in _graphController.getNeighbors(node)) {
+        neighbors.add(neighbor.id);
+      }
+    }
+
+    setState(() {
+      _focusedNodeId = nextId;
+      _highlightedNodeIds = neighbors;
+      _updatePainter();
+    });
+  }
+
   void _updatePainter() {
     _graphPainter = GraphCustomPainter(
       nodes: _graphController.nodes,
@@ -148,6 +169,8 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
       theme: Theme.of(context),
       showPerformanceOverlay: _graphController.showPerformanceOverlay,
       performanceStats: _graphController.performanceStats,
+      focusedNodeId: _focusedNodeId,
+      highlightedNodeIds: _highlightedNodeIds,
     );
 
     // Update interaction handler
@@ -391,28 +414,42 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
               ),
             )
           else
-            GestureDetector(
-              onTapUp: (details) =>
-                  _interactionHandler.handleTap(details, context),
-              onDoubleTap: _interactionHandler.handleDoubleTap,
-              child: InteractiveViewer(
-                transformationController: _transformationController,
-                boundaryMargin: EdgeInsets.all(GraphConstants.boundaryMargin),
-                minScale: GraphConstants.minScale,
-                maxScale: GraphConstants.maxScale,
-                child: AnimatedBuilder(
-                  animation: _graphController,
-                  builder: (context, child) {
-                    return RepaintBoundary(
-                      child: CustomPaint(
-                        painter: _graphPainter,
-                        size: const Size(
-                          GraphConstants.canvasSize,
-                          GraphConstants.canvasSize,
+            MouseRegion(
+              onHover: (event) {
+                final painter = _graphPainter;
+                if (painter == null) return;
+                final scenePoint =
+                    _transformationController.toScene(event.localPosition);
+                final hovered = painter.findNodeAtPosition(
+                  scenePoint,
+                  GraphConstants.tapRadius,
+                );
+                _setFocusedNode(hovered);
+              },
+              onExit: (_) => _setFocusedNode(null),
+              child: GestureDetector(
+                onTapUp: (details) =>
+                    _interactionHandler.handleTap(details, context),
+                onDoubleTap: _interactionHandler.handleDoubleTap,
+                child: InteractiveViewer(
+                  transformationController: _transformationController,
+                  boundaryMargin: EdgeInsets.all(GraphConstants.boundaryMargin),
+                  minScale: GraphConstants.minScale,
+                  maxScale: GraphConstants.maxScale,
+                  child: AnimatedBuilder(
+                    animation: _graphController,
+                    builder: (context, child) {
+                      return RepaintBoundary(
+                        child: CustomPaint(
+                          painter: _graphPainter,
+                          size: const Size(
+                            GraphConstants.canvasSize,
+                            GraphConstants.canvasSize,
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

@@ -10,6 +10,7 @@ class GraphNode {
   Offset position;
   Offset velocity;
   final int? noteId; // Reference to actual note ID
+  final String? primaryTag; // First display tag for cluster coloring
 
   GraphNode({
     required this.id,
@@ -18,6 +19,7 @@ class GraphNode {
     this.connectionCount = 0,
     required this.position,
     this.noteId,
+    this.primaryTag,
   }) : velocity = Offset.zero;
 
   /// Create a copy of this node with updated values
@@ -29,6 +31,7 @@ class GraphNode {
     Offset? position,
     Offset? velocity,
     int? noteId,
+    String? primaryTag,
   }) {
     return GraphNode(
       id: id ?? this.id,
@@ -37,6 +40,7 @@ class GraphNode {
       connectionCount: connectionCount ?? this.connectionCount,
       position: position ?? this.position,
       noteId: noteId ?? this.noteId,
+      primaryTag: primaryTag ?? this.primaryTag,
     );
   }
 
