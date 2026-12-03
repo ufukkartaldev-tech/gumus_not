@@ -55,12 +55,14 @@ class EncryptedBackupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final accent = colorScheme.primary;
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+          color: accent.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -73,12 +75,12 @@ class EncryptedBackupCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.teal.withValues(alpha: 0.15),
+                    color: accent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.shield_outlined,
-                    color: Colors.teal,
+                    color: accent,
                     size: 26,
                   ),
                 ),
@@ -103,14 +105,14 @@ class EncryptedBackupCard extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.green.withValues(alpha: 0.2),
+                              color: accent.withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Önerilen',
                               style: TextStyle(
                                 fontSize: 10,
-                                color: Colors.green,
+                                color: accent,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -118,9 +120,12 @@ class EncryptedBackupCard extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 2),
-                      const Text(
+                      Text(
                         'AES-256-GCM ve PBKDF2 ile tam şifreli yerel dosya',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -142,8 +147,8 @@ class EncryptedBackupCard extends StatelessWidget {
                     icon: const Icon(Icons.lock_outline),
                     label: const Text('Şifreli Yedek Al'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.teal,
-                      foregroundColor: Colors.white,
+                      backgroundColor: accent,
+                      foregroundColor: colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
@@ -180,6 +185,8 @@ class PortableZipBackupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final warningTone = colorScheme.tertiary;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -191,12 +198,12 @@ class PortableZipBackupCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.15),
+                    color: warningTone.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.folder_zip_outlined,
-                    color: Colors.amber,
+                    color: warningTone,
                     size: 26,
                   ),
                 ),
@@ -213,9 +220,12 @@ class PortableZipBackupCard extends StatelessWidget {
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
+                      Text(
                         'Standart Markdown ve şablonlar (Şifresiz)',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -226,15 +236,15 @@ class PortableZipBackupCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.1),
+                color: warningTone.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                border: Border.all(color: warningTone.withValues(alpha: 0.3)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.info_outline, color: Colors.amber, size: 20),
-                  SizedBox(width: 8),
-                  Expanded(
+                  Icon(Icons.info_outline, color: warningTone, size: 20),
+                  const SizedBox(width: 8),
+                  const Expanded(
                     child: Text(
                       'DİKKAT: ZIP dosyası şifresiz düz metin Markdown içerir. Notlarınız herhangi bir metin editörüyle okunabilir. Kasa anahtarı (.vault_key.json) arşive dahil edilmez.',
                       style: TextStyle(fontSize: 12),
@@ -252,8 +262,8 @@ class PortableZipBackupCard extends StatelessWidget {
                     icon: const Icon(Icons.file_download_outlined),
                     label: const Text('ZIP Dışa Aktar'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.amber.shade800,
-                      foregroundColor: Colors.white,
+                      backgroundColor: warningTone,
+                      foregroundColor: colorScheme.onTertiary,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),

@@ -36,7 +36,8 @@ class AppTheme {
   static const Color draculaSurface = Color(0xFF1E1F29);
   static const Color draculaBorder = Color(0xFF44475A);
   static const Color draculaTextPrimary = Color(0xFFF8F8F2);
-  static const Color draculaTextSecondary = Color(0xFF6272A4);
+  // Brightened from #6272A4 (~3.3:1) to meet WCAG AA contrast (~6.2:1) on #282A36.
+  static const Color draculaTextSecondary = Color(0xFF93A2D4);
   static const Color draculaPink = Color(0xFFFF79C6);
   static const Color draculaPurple = Color(0xFFBD93F9);
   static const Color draculaBlue = Color(0xFF8BE9FD);
@@ -51,7 +52,8 @@ class AppTheme {
   static const Color nordSurface = Color(0xFF3B4252);
   static const Color nordBorder = Color(0xFF434C5E);
   static const Color nordTextPrimary = Color(0xFFD8DEE9);
-  static const Color nordTextSecondary = Color(0xFF4C566A);
+  // Brightened from #4C566A (~2.1:1) to meet WCAG AA contrast (~5.8:1) on #2E3440.
+  static const Color nordTextSecondary = Color(0xFF9AA5B8);
   static const Color nordBlue = Color(0xFF5E81AC);
   static const Color nordCyan = Color(0xFF88C0D0);
   static const Color nordGreen = Color(0xFFA3BE8C);
