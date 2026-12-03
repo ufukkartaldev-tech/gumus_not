@@ -134,7 +134,11 @@ class NoteEncryptionService {
     }
 
     if (purgePersistedIfRecoverable && await hasEnvelope()) {
-      await _keyDeleter(_keyName);
+      try {
+        await _keyDeleter(_keyName);
+      } catch (e) {
+        debugPrint('Secure storage key purge failed during lockVault: $e');
+      }
     }
   }
 
@@ -167,12 +171,16 @@ class NoteEncryptionService {
   /// memory or platform secure storage.
   Future<bool> hasLocalKey() async {
     if (isUnlockedInMemory) return true;
-    final stored = await _keyReader(_keyName);
-    final decoded = _tryDecodeValidKey(stored);
-    if (decoded != null) {
-      _setCachedDekBytes(decoded);
-      decoded.fillRange(0, decoded.length, 0);
-      return true;
+    try {
+      final stored = await _keyReader(_keyName);
+      final decoded = _tryDecodeValidKey(stored);
+      if (decoded != null) {
+        _setCachedDekBytes(decoded);
+        decoded.fillRange(0, decoded.length, 0);
+        return true;
+      }
+    } catch (e) {
+      debugPrint('Secure storage key read failed in hasLocalKey: $e');
     }
     return false;
   }
@@ -183,7 +191,12 @@ class NoteEncryptionService {
       return cached;
     }
 
-    final stored = await _keyReader(_keyName);
+    String? stored;
+    try {
+      stored = await _keyReader(_keyName);
+    } catch (e) {
+      debugPrint('Secure storage key read failed: $e');
+    }
     final decoded = _tryDecodeValidKey(stored);
     if (decoded != null) {
       _setCachedDekBytes(decoded);
@@ -197,7 +210,13 @@ class NoteEncryptionService {
 
     final generated = enc.Key.fromSecureRandom(32);
     try {
-      await _keyWriter(_keyName, generated.base64);
+      try {
+        await _keyWriter(_keyName, generated.base64);
+      } catch (e) {
+        throw NoteDecryptionException(
+          'Kasa anahtarı güvenli depolamaya yazılamadı: $e',
+        );
+      }
       _setCachedDekBytes(generated.bytes);
       return _cachedDekBytes!;
     } finally {
@@ -610,10 +629,14 @@ class NoteEncryptionService {
 
   Future<String> encrypt(String plaintext) async {
     final dekBytes = await _getOrCreateDekBytes();
-    final encrypter = _encrypterForBytes(dekBytes);
-    final iv = enc.IV.fromSecureRandom(16);
-    final encrypted = encrypter.encrypt(plaintext, iv: iv);
-    return '$_payloadPrefix${iv.base64}:${encrypted.base64}';
+    try {
+      final encrypter = _encrypterForBytes(dekBytes);
+      final iv = enc.IV.fromSecureRandom(16);
+      final encrypted = encrypter.encrypt(plaintext, iv: iv);
+      return '$_payloadPrefix${iv.base64}:${encrypted.base64}';
+    } catch (e) {
+      throw NoteDecryptionException('Not şifrelenemedi: $e');
+    }
   }
 
   Future<String> decrypt(String payload) async {

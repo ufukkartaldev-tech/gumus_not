@@ -121,7 +121,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
     });
   }
 
-  void _duplicateNote(Note note) {
+  Future<void> _duplicateNote(Note note) async {
     final noteProvider = Provider.of<NoteProvider>(context, listen: false);
     final nowMillis = DateTime.now().millisecondsSinceEpoch;
     final duplicated = note.copyWith(
@@ -130,13 +130,24 @@ class _NoteListScreenState extends State<NoteListScreen> {
       createdAt: nowMillis,
       updatedAt: nowMillis,
     );
-    noteProvider.addNote(duplicated);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Not çoğaltıldı'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    try {
+      await noteProvider.addNote(duplicated);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Not çoğaltıldı'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Not çoğaltılamadı: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override

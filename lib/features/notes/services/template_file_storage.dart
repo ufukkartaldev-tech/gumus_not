@@ -14,6 +14,9 @@ class TemplateFileStorage {
 
   static const String _seedMarkerName = '.seeded';
 
+  @visibleForTesting
+  static Future<Directory> Function()? debugTemplatesDirResolver;
+
   static bool get _isAvailable => !kIsWeb;
 
   static Future<Directory> _gumusNotRoot() async {
@@ -22,9 +25,51 @@ class TemplateFileStorage {
   }
 
   static Future<Directory> templatesDir() async {
-    final dir = Directory(p.join((await _gumusNotRoot()).path, 'templates'));
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    final override = debugTemplatesDirResolver;
+    final dir = override != null
+        ? await override()
+        : Directory(p.join((await _gumusNotRoot()).path, 'templates'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
     return dir;
+  }
+
+  /// Atomically writes [contents] to [targetFile] via a temporary sibling file
+  /// and rename so crashes never leave half-written template files behind.
+  static Future<void> _writeFileAtomically(
+    File targetFile,
+    String contents,
+  ) async {
+    final parentDir = targetFile.parent;
+    if (!await parentDir.exists()) {
+      await parentDir.create(recursive: true);
+    }
+    final tmpFile = File(
+      '${targetFile.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
+    try {
+      await tmpFile.writeAsString(contents, flush: true);
+
+      var attempts = 0;
+      while (true) {
+        try {
+          await tmpFile.rename(targetFile.path);
+          break;
+        } on FileSystemException {
+          attempts++;
+          if (attempts >= 3) rethrow;
+          await Future.delayed(Duration(milliseconds: attempts * 30));
+        }
+      }
+    } catch (_) {
+      if (await tmpFile.exists()) {
+        try {
+          await tmpFile.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   static String serialize(Template template) {
@@ -54,7 +99,7 @@ class TemplateFileStorage {
     if (!_isAvailable) return [];
     final dir = await templatesDir();
     final templates = <Template>[];
-    for (final entity in dir.listSync(followLinks: false)) {
+    await for (final entity in dir.list(followLinks: false)) {
       if (entity is! File) continue;
       final fileName = p.basename(entity.path);
       if (!fileName.endsWith('.md') || fileName.startsWith('.')) continue;
@@ -62,7 +107,11 @@ class TemplateFileStorage {
             fileName.substring(0, fileName.length - 3),
           ) ??
           fileName.hashCode.abs();
-      templates.add(deserialize(id, entity.readAsStringSync()));
+      try {
+        templates.add(deserialize(id, await entity.readAsString()));
+      } catch (e) {
+        debugPrint('Skipping unreadable template file $fileName: $e');
+      }
     }
     return templates;
   }
@@ -71,8 +120,13 @@ class TemplateFileStorage {
     if (!_isAvailable) return null;
     final dir = await templatesDir();
     final file = File(p.join(dir.path, '$id.md'));
-    if (!file.existsSync()) return null;
-    return deserialize(id, file.readAsStringSync());
+    if (!await file.exists()) return null;
+    try {
+      return deserialize(id, await file.readAsString());
+    } catch (e) {
+      debugPrint('Failed to read template $id: $e');
+      return null;
+    }
   }
 
   /// Writes [template], assigning a fresh id when it has none.
@@ -89,14 +143,16 @@ class TemplateFileStorage {
     var id = template.id ?? DateTime.now().millisecondsSinceEpoch;
     if (template.id == null) {
       var file = File(p.join(dir.path, '$id.md'));
-      while (file.existsSync()) {
+      while (await file.exists()) {
         id++;
         file = File(p.join(dir.path, '$id.md'));
       }
     }
 
-    await File(p.join(dir.path, '$id.md'))
-        .writeAsString(serialize(template.copyWith(id: id)));
+    await _writeFileAtomically(
+      File(p.join(dir.path, '$id.md')),
+      serialize(template.copyWith(id: id)),
+    );
     return id;
   }
 
@@ -104,7 +160,7 @@ class TemplateFileStorage {
     if (!_isAvailable) return;
     final dir = await templatesDir();
     final file = File(p.join(dir.path, '$id.md'));
-    if (file.existsSync()) await file.delete();
+    if (await file.exists()) await file.delete();
   }
 
   /// Seeds [defaults] (name/category/description/icon/content maps) the first
@@ -114,7 +170,7 @@ class TemplateFileStorage {
     if (!_isAvailable) return;
     final dir = await templatesDir();
     final marker = File(p.join(dir.path, _seedMarkerName));
-    if (marker.existsSync()) return;
+    if (await marker.exists()) return;
 
     final now = DateTime.now().millisecondsSinceEpoch;
     for (var i = 0; i < defaults.length; i++) {
@@ -129,8 +185,11 @@ class TemplateFileStorage {
         createdAt: now,
       );
       final file = File(p.join(dir.path, '${template.id}.md'));
-      await file.writeAsString(serialize(template));
+      await _writeFileAtomically(file, serialize(template));
     }
-    await marker.writeAsString('seeded at ${DateTime.now().toIso8601String()}');
+    await _writeFileAtomically(
+      marker,
+      'seeded at ${DateTime.now().toIso8601String()}',
+    );
   }
 }

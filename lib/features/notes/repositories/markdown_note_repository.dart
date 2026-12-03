@@ -413,7 +413,13 @@ class MarkdownNoteRepository implements NoteRepository {
       return cached.note;
     }
 
-    return _readAndCacheFile(file, stat: stat);
+    try {
+      return await _readAndCacheFile(file, stat: stat);
+    } catch (e) {
+      debugPrint('Failed to read note $id from ${file.path}: $e');
+      _evictFilePath(file.path);
+      return null;
+    }
   }
 
   @override
@@ -504,8 +510,14 @@ class MarkdownNoteRepository implements NoteRepository {
     Note? previousNote;
     if (existingFile != null && await existingFile.exists()) {
       final existingKey = _normPath(existingFile.path);
-      previousNote = _fileCache[existingKey]?.note ??
-          await _readAndCacheFile(existingFile);
+      previousNote = _fileCache[existingKey]?.note;
+      if (previousNote == null) {
+        try {
+          previousNote = await _readAndCacheFile(existingFile);
+        } catch (e) {
+          debugPrint('Failed to read previous note ${existingFile.path}: $e');
+        }
+      }
     }
 
     // A locked note re-saved without unlocking carries only the placeholder

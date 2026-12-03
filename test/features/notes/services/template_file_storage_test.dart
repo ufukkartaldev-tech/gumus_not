@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/services/template_file_storage.dart';
 
@@ -44,6 +47,62 @@ Sadece içerik.''';
       expect(template.description, equals(''));
       expect(template.icon, isNull);
       expect(template.content, equals('Sadece içerik.'));
+    });
+  });
+
+  group('TemplateFileStorage disk resilience and atomic writes', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('gumusnot_template_test');
+      TemplateFileStorage.debugTemplatesDirResolver = () async => tempDir;
+    });
+
+    tearDown(() async {
+      TemplateFileStorage.debugTemplatesDirResolver = null;
+      if (tempDir.existsSync()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('write persists atomically without leaving .tmp files behind', () async {
+      final id = await TemplateFileStorage.write(
+        Template(
+          name: 'Toplantı',
+          content: '# Gündem',
+          category: 'İş',
+          createdAt: 1700000000000,
+        ),
+      );
+
+      final loaded = await TemplateFileStorage.readById(id);
+      expect(loaded, isNotNull);
+      expect(loaded!.name, 'Toplantı');
+      expect(loaded.content, '# Gündem');
+
+      final leftoverTmp = tempDir
+          .listSync()
+          .where((e) => e.path.endsWith('.tmp'))
+          .toList();
+      expect(leftoverTmp, isEmpty);
+    });
+
+    test('readAll skips corrupted UTF-8 files and readById returns null', () async {
+      final validId = await TemplateFileStorage.write(
+        Template(
+          id: 10,
+          name: 'Sağlam Şablon',
+          content: 'İçerik',
+          category: 'Genel',
+          createdAt: 1700000000000,
+        ),
+      );
+      // Invalid UTF-8 byte sequence
+      await File(p.join(tempDir.path, '99.md')).writeAsBytes([0xFF, 0xFE, 0x80]);
+
+      final all = await TemplateFileStorage.readAll();
+      expect(all.map((t) => t.id), [validId]);
+      expect(await TemplateFileStorage.readById(99), isNull);
     });
   });
 }

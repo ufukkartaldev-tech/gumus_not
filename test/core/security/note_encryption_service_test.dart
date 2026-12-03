@@ -409,4 +409,65 @@ void main() {
       expect(await service.rewrapEnvelopeIfOutdated(password), isFalse);
     });
   });
+
+  group('NoteEncryptionService secure storage fault handling', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('gumusnot_enc_err_test');
+    });
+
+    tearDown(() async {
+      if (tempDir.existsSync()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('hasLocalKey returns false when secure storage reader throws', () async {
+      final service = NoteEncryptionService(
+        keyReader: (_) async => throw Exception('Keystore unavailable'),
+        keyWriter: (_, __) async {},
+        vaultDirResolver: () async => tempDir,
+      );
+
+      expect(await service.hasLocalKey(), isFalse);
+    });
+
+    test('lockVault still zeroes in-memory DEK when secure storage deleter throws',
+        () async {
+      final storage = <String, String>{};
+      final service = NoteEncryptionService(
+        keyReader: (k) async => storage[k],
+        keyWriter: (k, v) async => storage[k] = v,
+        keyDeleter: (_) async => throw Exception('Keystore delete failed'),
+        vaultDirResolver: () async => tempDir,
+        pbkdf2Iterations: 1000,
+      );
+
+      await service.setupMasterPassword('GucluParola!1');
+      final dekBuffer = service.debugCachedDekBuffer;
+      expect(dekBuffer, isNotNull);
+      expect(service.isUnlockedInMemory, isTrue);
+
+      await service.lockVault(purgePersistedIfRecoverable: true);
+
+      expect(service.isUnlockedInMemory, isFalse);
+      expect(service.debugCachedDekBuffer, isNull);
+      expect(dekBuffer!.every((b) => b == 0), isTrue);
+    });
+
+    test('encrypt wraps secure storage write failures as NoteDecryptionException',
+        () async {
+      final service = NoteEncryptionService(
+        keyReader: (_) async => null,
+        keyWriter: (_, __) async => throw Exception('Keystore write denied'),
+        vaultDirResolver: () async => tempDir,
+      );
+
+      await expectLater(
+        () => service.encrypt('gizli metin'),
+        throwsA(isA<NoteDecryptionException>()),
+      );
+    });
+  });
 }
