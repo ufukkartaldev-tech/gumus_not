@@ -227,6 +227,30 @@ void main() {
 
       expect(contentController.text, 'Bkz [[Flutter Mimarisi]] #dart ');
       expect(find.byType(EditorAutocompletePopup), findsNothing);
+
+      // Now type `/kod` on a new line to trigger slash commands
+      const slashText = 'Bkz [[Flutter Mimarisi]] #dart \n/kod';
+      contentController.value = const TextEditingValue(
+        text: slashText,
+        selection: TextSelection.collapsed(offset: slashText.length),
+      );
+      await tester.pump();
+
+      expect(find.byType(EditorAutocompletePopup), findsOneWidget);
+      expect(find.text('Kod Bloğu'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(
+        contentController.text,
+        'Bkz [[Flutter Mimarisi]] #dart \n```\n\n```',
+      );
+      // Caret sits inside the code block right between the fences.
+      expect(
+        contentController.selection.baseOffset,
+        'Bkz [[Flutter Mimarisi]] #dart \n```\n'.length,
+      );
     });
   });
 }

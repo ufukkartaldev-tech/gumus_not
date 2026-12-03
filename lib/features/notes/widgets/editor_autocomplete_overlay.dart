@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 
-enum AutocompleteTriggerKind { wikilink, tag }
+enum AutocompleteTriggerKind { wikilink, tag, slash }
 
 class AutocompleteQuery {
   const AutocompleteQuery({
@@ -30,14 +30,27 @@ class AutocompleteSuggestion {
     this.subtitle,
     this.emoji,
     this.count,
+    this.icon,
+    this.cursorBackOffset = 0,
+    this.actionId,
   });
 
-  /// Text to insert (note title for wikilink, tag name without `#` for tag).
+  /// Text to insert (note title for wikilink, tag name without `#` for tag,
+  /// or markdown snippet for slash commands).
   final String value;
   final String label;
   final String? subtitle;
   final String? emoji;
   final int? count;
+  final IconData? icon;
+
+  /// Characters to step backwards from the end of [value] after insertion
+  /// (e.g. to place the caret inside a code or LaTeX block).
+  final int cursorBackOffset;
+
+  /// Optional special action identifier (e.g. `'pick_image'`) instead of
+  /// inserting text directly.
+  final String? actionId;
 }
 
 /// Pure trigger detection, suggestion ranking, and text insertion helpers for
@@ -95,6 +108,23 @@ class EditorAutocompleteLogic {
           triggerStart: idx,
           cursorOffset: cursor,
           query: text.substring(idx + 1, cursor),
+        );
+      }
+    }
+
+    // 3. Check for Notion-style `/command` at the start of a line (optional leading spaces).
+    var slashIdx = cursor - 1;
+    while (slashIdx >= lineStart && _tagChar.hasMatch(text[slashIdx])) {
+      slashIdx--;
+    }
+    if (slashIdx >= lineStart && text[slashIdx] == '/') {
+      final beforeSlash = text.substring(lineStart, slashIdx);
+      if (beforeSlash.trim().isEmpty) {
+        return AutocompleteQuery(
+          kind: AutocompleteTriggerKind.slash,
+          triggerStart: slashIdx,
+          cursorOffset: cursor,
+          query: text.substring(slashIdx + 1, cursor),
         );
       }
     }
@@ -191,12 +221,153 @@ class EditorAutocompleteLogic {
     return [...prefixMatches, ...containsMatches].take(limit).toList();
   }
 
+  /// Builds and filters Notion-style `/` slash command suggestions.
+  static List<AutocompleteSuggestion> buildSlashSuggestions({
+    required String query,
+    DateTime? now,
+    int limit = 10,
+  }) {
+    final current = now ?? DateTime.now();
+    final dateStamp =
+        '${current.day.toString().padLeft(2, '0')}.${current.month.toString().padLeft(2, '0')}.${current.year}';
+
+    final all = <({List<String> keywords, AutocompleteSuggestion item})>[
+      (
+        keywords: ['h1', 'baslik', 'başlık', 'heading'],
+        item: const AutocompleteSuggestion(
+          value: '# ',
+          label: 'Başlık 1',
+          subtitle: 'H1',
+          icon: Icons.title_rounded,
+        ),
+      ),
+      (
+        keywords: ['h2', 'baslik', 'başlık', 'alt'],
+        item: const AutocompleteSuggestion(
+          value: '## ',
+          label: 'Başlık 2',
+          subtitle: 'H2',
+          icon: Icons.title_rounded,
+        ),
+      ),
+      (
+        keywords: ['h3', 'baslik', 'başlık'],
+        item: const AutocompleteSuggestion(
+          value: '### ',
+          label: 'Başlık 3',
+          subtitle: 'H3',
+          icon: Icons.title_rounded,
+        ),
+      ),
+      (
+        keywords: ['gorev', 'görev', 'todo', 'check', 'liste'],
+        item: const AutocompleteSuggestion(
+          value: '- [ ] ',
+          label: 'Görev Listesi',
+          subtitle: '- [ ]',
+          icon: Icons.check_box_outlined,
+        ),
+      ),
+      (
+        keywords: ['kod', 'code', 'blok'],
+        item: const AutocompleteSuggestion(
+          value: '```\n\n```',
+          label: 'Kod Bloğu',
+          subtitle: '```',
+          icon: Icons.code_rounded,
+          cursorBackOffset: 4,
+        ),
+      ),
+      (
+        keywords: ['latex', 'math', 'matematik', 'formul', 'formül'],
+        item: const AutocompleteSuggestion(
+          value: '\$\$\n\n\$\$',
+          label: 'LaTeX Formül Bloğu',
+          subtitle: '\$\$',
+          icon: Icons.functions_rounded,
+          cursorBackOffset: 3,
+        ),
+      ),
+      (
+        keywords: ['mermaid', 'diyagram', 'diagram', 'akis', 'akış'],
+        item: const AutocompleteSuggestion(
+          value: '```mermaid\ngraph TD\n  A[Başlangıç] --> B[Sonuç]\n```\n',
+          label: 'Mermaid Diyagramı',
+          subtitle: 'mermaid',
+          icon: Icons.account_tree_outlined,
+        ),
+      ),
+      (
+        keywords: ['tablo', 'table'],
+        item: const AutocompleteSuggestion(
+          value: '| Sütun 1 | Sütun 2 |\n| --- | --- |\n| Değer 1 | Değer 2 |\n',
+          label: 'Tablo',
+          subtitle: '2x2',
+          icon: Icons.table_chart_outlined,
+        ),
+      ),
+      (
+        keywords: ['gorsel', 'görsel', 'resim', 'image', 'foto'],
+        item: const AutocompleteSuggestion(
+          value: '',
+          label: 'Görsel Ekle',
+          subtitle: 'Galeri/Kamera',
+          icon: Icons.image_outlined,
+          actionId: 'pick_image',
+        ),
+      ),
+      (
+        keywords: ['tarih', 'date', 'bugun', 'bugün'],
+        item: AutocompleteSuggestion(
+          value: dateStamp,
+          label: 'Tarih Damgası',
+          subtitle: dateStamp,
+          icon: Icons.calendar_today_outlined,
+        ),
+      ),
+      (
+        keywords: ['alinti', 'alıntı', 'quote'],
+        item: const AutocompleteSuggestion(
+          value: '> ',
+          label: 'Alıntı',
+          subtitle: '>',
+          icon: Icons.format_quote_rounded,
+        ),
+      ),
+      (
+        keywords: ['cizgi', 'çizgi', 'ayirici', 'ayırıcı', 'divider', 'hr'],
+        item: const AutocompleteSuggestion(
+          value: '---\n',
+          label: 'Ayırıcı Çizgi',
+          subtitle: '---',
+          icon: Icons.horizontal_rule_rounded,
+        ),
+      ),
+    ];
+
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) {
+      return all.map((e) => e.item).take(limit).toList();
+    }
+
+    final matches = <AutocompleteSuggestion>[];
+    for (final entry in all) {
+      final labelLower = entry.item.label.toLowerCase();
+      if (labelLower.contains(q) ||
+          entry.keywords.any((k) => k.contains(q))) {
+        matches.add(entry.item);
+      }
+    }
+    return matches.take(limit).toList();
+  }
+
   /// Applies [suggestion] into [text] at [activeQuery] and returns the updated
   /// [TextEditingValue] with the caret placed right after the inserted token.
   static TextEditingValue applySuggestion({
     required String text,
     required AutocompleteQuery activeQuery,
     required String suggestion,
+    int cursorBackOffset = 0,
   }) {
     final start = activeQuery.triggerStart;
     var end = activeQuery.cursorOffset;
@@ -213,6 +384,16 @@ class EditorAutocompleteLogic {
       return TextEditingValue(
         text: updated,
         selection: TextSelection.collapsed(offset: start + replacement.length),
+      );
+    }
+
+    if (activeQuery.kind == AutocompleteTriggerKind.slash) {
+      final updated = text.replaceRange(start, end, suggestion);
+      final caret = (start + suggestion.length - cursorBackOffset)
+          .clamp(start, updated.length);
+      return TextEditingValue(
+        text: updated,
+        selection: TextSelection.collapsed(offset: caret),
       );
     }
 
@@ -248,9 +429,16 @@ class EditorAutocompletePopup extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final headerTitle = kind == AutocompleteTriggerKind.wikilink
-        ? 'Not Bağlantısı ([[)'
-        : 'Etiket Önerileri (#)';
+    final headerTitle = switch (kind) {
+      AutocompleteTriggerKind.wikilink => 'Not Bağlantısı ([[)',
+      AutocompleteTriggerKind.tag => 'Etiket Önerileri (#)',
+      AutocompleteTriggerKind.slash => 'Hızlı Ekle (/)',
+    };
+    final headerIcon = switch (kind) {
+      AutocompleteTriggerKind.wikilink => Icons.link_rounded,
+      AutocompleteTriggerKind.tag => Icons.tag_rounded,
+      AutocompleteTriggerKind.slash => Icons.bolt_rounded,
+    };
 
     return Material(
       elevation: 10,
@@ -274,9 +462,7 @@ class EditorAutocompletePopup extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    kind == AutocompleteTriggerKind.wikilink
-                        ? Icons.link_rounded
-                        : Icons.tag_rounded,
+                    headerIcon,
                     size: 14,
                     color: theme.colorScheme.primary,
                   ),
@@ -336,9 +522,10 @@ class EditorAutocompletePopup extends StatelessWidget {
                             )
                           else
                             Icon(
-                              kind == AutocompleteTriggerKind.wikilink
-                                  ? Icons.description_outlined
-                                  : Icons.label_outline_rounded,
+                              item.icon ??
+                                  (kind == AutocompleteTriggerKind.wikilink
+                                      ? Icons.description_outlined
+                                      : Icons.label_outline_rounded),
                               size: 16,
                               color: isSelected
                                   ? theme.colorScheme.primary

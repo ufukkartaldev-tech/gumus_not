@@ -1138,6 +1138,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                                     onShowEmojiPicker: _showEmojiPicker,
                                     onShowColorPicker: _showColorPicker,
                                     onShowTagSheet: _showTagAndMoodSheet,
+                                    onPickImage: _pickImage,
                                   ),
                                 ),
                                 VerticalDivider(
@@ -1181,6 +1182,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                                         onShowEmojiPicker: _showEmojiPicker,
                                         onShowColorPicker: _showColorPicker,
                                         onShowTagSheet: _showTagAndMoodSheet,
+                                        onPickImage: _pickImage,
                                       ),
                               ),
                             ),

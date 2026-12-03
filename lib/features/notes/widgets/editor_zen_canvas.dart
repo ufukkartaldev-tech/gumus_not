@@ -26,6 +26,7 @@ class EditorZenCanvas extends StatefulWidget {
   final VoidCallback onShowEmojiPicker;
   final VoidCallback onShowColorPicker;
   final VoidCallback onShowTagSheet;
+  final VoidCallback? onPickImage;
 
   const EditorZenCanvas({
     super.key,
@@ -42,6 +43,7 @@ class EditorZenCanvas extends StatefulWidget {
     required this.onShowEmojiPicker,
     required this.onShowColorPicker,
     required this.onShowTagSheet,
+    this.onPickImage,
   });
 
   @override
@@ -155,18 +157,25 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
       noteProvider = null;
     }
 
-    final suggestions = noteProvider == null
-        ? const <AutocompleteSuggestion>[]
-        : query.kind == AutocompleteTriggerKind.wikilink
-            ? EditorAutocompleteLogic.buildWikilinkSuggestions(
-                notes: noteProvider.notes,
-                query: query.query,
-                excludeNoteId: widget.currentNote.id,
-              )
-            : EditorAutocompleteLogic.buildTagSuggestions(
-                tagFrequency: noteProvider.tagFrequency,
-                query: query.query,
-              );
+    final List<AutocompleteSuggestion> suggestions;
+    if (query.kind == AutocompleteTriggerKind.slash) {
+      suggestions = EditorAutocompleteLogic.buildSlashSuggestions(
+        query: query.query,
+      );
+    } else if (noteProvider == null) {
+      suggestions = const <AutocompleteSuggestion>[];
+    } else if (query.kind == AutocompleteTriggerKind.wikilink) {
+      suggestions = EditorAutocompleteLogic.buildWikilinkSuggestions(
+        notes: noteProvider.notes,
+        query: query.query,
+        excludeNoteId: widget.currentNote.id,
+      );
+    } else {
+      suggestions = EditorAutocompleteLogic.buildTagSuggestions(
+        tagFrequency: noteProvider.tagFrequency,
+        query: query.query,
+      );
+    }
 
     setState(() {
       _activeQuery = query;
@@ -185,10 +194,15 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
       text: widget.contentController.text,
       activeQuery: active,
       suggestion: suggestion.value,
+      cursorBackOffset: suggestion.cursorBackOffset,
     );
     _dismissedTriggerStart = null;
     widget.contentController.value = updated;
     _clearAutocomplete();
+    if (suggestion.actionId == 'pick_image') {
+      widget.onPickImage?.call();
+      return;
+    }
     widget.contentFocusNode.requestFocus();
   }
 
