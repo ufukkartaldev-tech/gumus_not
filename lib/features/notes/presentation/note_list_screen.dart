@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
@@ -15,6 +13,9 @@ import 'package:connected_notebook/features/tools/widgets/activity_heatmap.dart'
 import 'package:connected_notebook/features/tools/widgets/command_palette.dart';
 import 'package:connected_notebook/features/notes/widgets/tag_cloud_widget.dart';
 import 'package:connected_notebook/features/notes/widgets/note_desktop_sidebar.dart';
+import 'package:connected_notebook/features/notes/widgets/note_desktop_list_panel.dart';
+import 'package:connected_notebook/features/notes/widgets/note_tag_filter_bar.dart';
+import 'package:connected_notebook/features/notes/widgets/note_list_dialogs.dart';
 import 'package:connected_notebook/features/notes/widgets/desktop_note_tile.dart';
 import 'package:connected_notebook/features/notes/widgets/note_navigation_drawer.dart';
 import 'package:connected_notebook/features/notes/widgets/note_timeline_sliver.dart';
@@ -329,183 +330,25 @@ class _NoteListScreenState extends State<NoteListScreen> {
   }
 
   Widget _buildDesktopNoteListPanel() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    // Collapsed strip view
-    if (_isNoteListCollapsed) {
-      return Container(
-        width: 44,
-        decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
-          border: Border(
-            right: BorderSide(
-              color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
-            ),
-          ),
-        ),
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            IconButton(
-              icon: const Icon(Icons.last_page_rounded, size: 20),
-              tooltip: 'Not Listesini Göster (Ctrl+Shift+L)',
-              onPressed: _toggleNoteList,
-            ),
-            const SizedBox(height: 16),
-            RotatedBox(
-              quarterTurns: 3,
-              child: Text(
-                'NOTLAR',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // Determine current active filter label
-    String filterLabel = 'Tüm Notlar';
-    bool hasActiveFilter = false;
-    if (_showFavoritesOnly) {
-      filterLabel = 'Sabitlenenler';
-      hasActiveFilter = true;
-    } else if (_selectedFolder.isNotEmpty) {
-      filterLabel = _selectedFolder;
-      hasActiveFilter = true;
-    } else if (_selectedTag.isNotEmpty) {
-      filterLabel = '#$_selectedTag';
-      hasActiveFilter = true;
-    }
-
-    return Container(
-      width: 320,
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        border: Border(
-          right: BorderSide(
-            color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
-          ),
-        ),
-      ),
-      child: Column(
-        children: [
-          // Middle panel header
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              filterLabel,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                          ),
-                          if (hasActiveFilter) ...[
-                            const SizedBox(width: 6),
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _showFavoritesOnly = false;
-                                  _selectedFolder = '';
-                                  _selectedTag = '';
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: theme.dividerColor.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.close, size: 13),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.center_focus_strong_outlined, size: 18),
-                      tooltip: 'Zen Odak Modu (F11)',
-                      onPressed: _toggleZenMode,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.first_page_rounded, size: 20),
-                      tooltip: 'Listeyi Daralt (Ctrl+Shift+L)',
-                      onPressed: _toggleNoteList,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                CustomSearchBar(
-                  hintText: 'Notlarda ara... (Ctrl+K)',
-                  controller: _searchController,
-                  onChanged: _onSearchChanged,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _createNote(),
-                        icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Yeni Not', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      icon: const Icon(Icons.today, size: 18),
-                      tooltip: 'Bugünün Notu',
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.2)),
-                        ),
-                      ),
-                      onPressed: _openDailyNote,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Divider(
-            height: 1,
-            color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
-          ),
-
-          // Note list content
-          Expanded(
-            child: _buildNoteList(isSidebar: true),
-          ),
-        ],
-      ),
+    return NoteDesktopListPanel(
+      isCollapsed: _isNoteListCollapsed,
+      showFavoritesOnly: _showFavoritesOnly,
+      selectedFolder: _selectedFolder,
+      selectedTag: _selectedTag,
+      searchController: _searchController,
+      onSearchChanged: _onSearchChanged,
+      onClearFilters: () {
+        setState(() {
+          _showFavoritesOnly = false;
+          _selectedFolder = '';
+          _selectedTag = '';
+        });
+      },
+      onToggleZenMode: _toggleZenMode,
+      onToggleCollapse: _toggleNoteList,
+      onCreateNote: () => _createNote(),
+      onOpenDailyNote: _openDailyNote,
+      noteListChild: _buildNoteList(isSidebar: true),
     );
   }
 
@@ -534,45 +377,11 @@ class _NoteListScreenState extends State<NoteListScreen> {
     return _buildEmptyState();
   }
 
-  void _showCreateFolderDialog() {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Yeni Klasör Oluştur'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Klasör Adı',
-            hintText: 'Örn: Projeler, Kişisel...',
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (value) {
-            if (value.trim().isNotEmpty) {
-              Navigator.pop(context);
-              _createFolderAndNote(value.trim());
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('İptal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                final folderName = controller.text.trim();
-                Navigator.pop(context);
-                _createFolderAndNote(folderName);
-              }
-            },
-            child: const Text('Oluştur'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _showCreateFolderDialog() async {
+    final folderName = await NoteListDialogs.showCreateFolderDialog(context);
+    if (folderName != null && mounted) {
+      _createFolderAndNote(folderName);
+    }
   }
 
   void _createFolderAndNote(String folderName) {
@@ -984,61 +793,13 @@ class _NoteListScreenState extends State<NoteListScreen> {
   }
 
   Widget _buildTagFilter() {
-    return Consumer<NoteProvider>(
-      builder: (context, noteProvider, child) {
-        final tagFrequency = noteProvider.getTagFrequency();
-
-        if (tagFrequency.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        return Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            itemCount: tagFrequency.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return _buildTagChip('Tümü', '', _selectedTag.isEmpty);
-              }
-
-              final tag = tagFrequency.keys.elementAt(index - 1);
-              final count = tagFrequency[tag]!;
-              return _buildTagChip('#$tag ($count)', tag, _selectedTag == tag);
-            },
-          ),
-        );
+    return NoteTagFilterBar(
+      selectedTag: _selectedTag,
+      onTagSelected: (tag) {
+        setState(() {
+          _selectedTag = tag;
+        });
       },
-    );
-  }
-
-  Widget _buildTagChip(String label, String tag, bool isSelected) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8.0),
-      child: FilterChip(
-        label: Text(label),
-        selected: isSelected,
-        onSelected: (selected) {
-          setState(() {
-            _selectedTag = selected ? tag : '';
-          });
-        },
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        selectedColor: Theme.of(context).primaryColor.withValues(alpha: 0.2),
-        checkmarkColor: Theme.of(context).primaryColor,
-        labelStyle: TextStyle(
-          color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).textTheme.bodyMedium?.color,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        ),
-        shape: RoundedRectangleBorder(
-           borderRadius: BorderRadius.circular(20),
-           side: BorderSide(
-             color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor,
-           ),
-        ),
-      ),
     );
   }
 
@@ -1136,32 +897,16 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
 
 
-  void _deleteNote(Note note) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Notu Sil'),
-        content: Text('${note.title} adlı notu silmek istediğinizden emin misiniz?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('İptal'),
-          ),
-          TextButton(
-            onPressed: () {
-              Provider.of<NoteProvider>(context, listen: false).deleteNote(note.id!);
-              if (_selectedNote?.id == note.id) {
-                setState(() {
-                  _selectedNote = null;
-                });
-              }
-              Navigator.of(context).pop();
-            },
-            child: const Text('Sil', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
+  Future<void> _deleteNote(Note note) async {
+    final confirmed =
+        await NoteListDialogs.showDeleteConfirmation(context, note);
+    if (!confirmed || !mounted) return;
+    Provider.of<NoteProvider>(context, listen: false).deleteNote(note.id!);
+    if (_selectedNote?.id == note.id) {
+      setState(() {
+        _selectedNote = null;
+      });
+    }
   }
 
   void _archiveNote(Note note) {
@@ -1263,51 +1008,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
 
   void _showExportOptions(Note note) {
-    final messenger = ScaffoldMessenger.of(context);
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) => Container(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'İşlemler',
-              style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            ListTile(
-              leading: const Icon(Icons.share_rounded, color: Colors.teal),
-              title: const Text('Notu Paylaş'),
-              subtitle: const Text('Metin olarak paylaş veya panoya kopyala'),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                final paylasilacakMetin = '${note.title}\n\n${note.content}';
-                if (kIsWeb) {
-                  // Webdeysek paylaşım menüsü açılmaz, metni panoya kopyalayalım
-                  await Clipboard.setData(ClipboardData(text: paylasilacakMetin));
-                  if (mounted) {
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('Bağlantı/Metin panoya kopyalandı!')),
-                    );
-                  }
-                } else {
-                  // Mobildeysek normal paylaşım penceresi açılsın
-                  Share.share(paylasilacakMetin);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+    NoteListDialogs.showExportOptionsSheet(context, note);
   }
 
   void _openRandomNote() {
