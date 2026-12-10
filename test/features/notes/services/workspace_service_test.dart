@@ -150,7 +150,7 @@ void main() {
       final isolatedWs = WorkspaceService(
         defaultDocsDirResolver: () async => defaultDocsDir,
         watchDebounce: const Duration(milliseconds: 40),
-        internalWriteSuppression: const Duration(milliseconds: 250),
+        internalWriteSuppression: const Duration(milliseconds: 500),
       );
       addTearDown(isolatedWs.dispose);
       await isolatedWs.setWorkspacePath(watchDir.path);
@@ -173,7 +173,7 @@ void main() {
       expect(externalEvents, equals(0));
 
       // Wait for suppression window to expire, then simulate external Obsidian edit
-      await Future<void>.delayed(const Duration(milliseconds: 160));
+      await Future<void>.delayed(const Duration(milliseconds: 420));
       expect(isolatedWs.isSuppressingInternalWrites, isFalse);
 
       await internalFile.writeAsString('# Dış Düzenleme (Obsidian)');

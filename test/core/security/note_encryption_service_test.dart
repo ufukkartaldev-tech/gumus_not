@@ -426,7 +426,7 @@ void main() {
     test('hasLocalKey returns false when secure storage reader throws', () async {
       final service = NoteEncryptionService(
         keyReader: (_) async => throw Exception('Keystore unavailable'),
-        keyWriter: (_, __) async {},
+        keyWriter: (_, _) async {},
         vaultDirResolver: () async => tempDir,
       );
 
@@ -460,7 +460,7 @@ void main() {
         () async {
       final service = NoteEncryptionService(
         keyReader: (_) async => null,
-        keyWriter: (_, __) async => throw Exception('Keystore write denied'),
+        keyWriter: (_, _) async => throw Exception('Keystore write denied'),
         vaultDirResolver: () async => tempDir,
       );
 
