@@ -35,6 +35,7 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
 
       final biometricService = BiometricService();
       final isLockEnabled = await biometricService.isAppLockEnabled();
+      BiometricService.setSessionUnlocked(!isLockEnabled);
 
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(isLockEnabled ? '/lock' : '/');

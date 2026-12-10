@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_acceptance_screen.dart';
 import 'package:connected_notebook/features/legal/services/terms_service.dart';
+import 'package:connected_notebook/features/security/services/biometric_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,5 +59,40 @@ void main() {
 
     expect(acceptedCallbackFired, isTrue);
     expect(await TermsService.hasAcceptedTerms(), isTrue);
+  });
+
+  testWidgets('TermsAcceptanceScreen unlocks session on default route when app lock is disabled', (tester) async {
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    BiometricService.setSessionUnlocked(false);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        initialRoute: '/terms-acceptance',
+        routes: {
+          '/terms-acceptance': (_) => const TermsAcceptanceScreen(),
+          '/': (_) => const Scaffold(body: Text('HOME_SCREEN')),
+          '/lock': (_) => const Scaffold(body: Text('LOCK_SCREEN')),
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+
+    final buttonFinder = find.byKey(const Key('accept_terms_button'));
+    await tester.ensureVisible(buttonFinder);
+    await tester.tap(buttonFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('HOME_SCREEN'), findsOneWidget);
+    expect(BiometricService.isSessionUnlocked, isTrue);
   });
 }
