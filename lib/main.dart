@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:connected_notebook/features/notes/di/note_dependency_injection.dart';
 import 'package:connected_notebook/core/theme/theme_provider.dart';
@@ -91,6 +92,9 @@ void main() async {
       ),
     );
   };
+
+  // Initialize Turkish locale date formatting for Calendar & date pickers
+  await initializeDateFormatting('tr', null);
 
   // Initialize theme provider BEFORE app starts to prevent white flash
   final themeProvider = ThemeProvider();

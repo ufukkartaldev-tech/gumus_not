@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/core/utils/markdown_cleaner.dart';
@@ -16,11 +17,33 @@ class CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<CalendarScreen> {
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
+  bool _localeInitialized = false;
 
   @override
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
+    _initLocale();
+  }
+
+  Future<void> _initLocale() async {
+    try {
+      await initializeDateFormatting('tr', null);
+      if (mounted) {
+        setState(() => _localeInitialized = true);
+      }
+    } catch (e) {
+      debugPrint('Failed to initialize Turkish date locale: $e');
+    }
+  }
+
+  String _formatDateLabel(DateTime date) {
+    if (_localeInitialized) {
+      try {
+        return DateFormat('d MMMM yyyy', 'tr').format(date);
+      } catch (_) {}
+    }
+    return DateFormat('dd.MM.yyyy').format(date);
   }
 
   /// Returns all notes created OR updated on the given day
@@ -53,7 +76,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _showEmptyDaySheet(DateTime date) {
-    final label = DateFormat('d MMMM yyyy', 'tr').format(date);
+    final label = _formatDateLabel(date);
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -105,7 +128,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _showDayNotesSheet(DateTime date, List<Note> notes) {
     final theme = Theme.of(context);
-    final label = DateFormat('d MMMM yyyy', 'tr').format(date);
+    final label = _formatDateLabel(date);
 
     showModalBottomSheet(
       context: context,
@@ -193,14 +216,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             note.title.isEmpty ? 'Başlıksız Not' : note.title,
                             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                           ),
-                          subtitle: note.content.isNotEmpty
+                          subtitle: note.isEncrypted
                               ? Text(
-                                  MarkdownCleaner.clean(note.content),
+                                  '🔒 Şifreli not',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 13, color: theme.disabledColor),
                                 )
-                              : null,
+                              : note.content.isNotEmpty
+                                  ? Text(
+                                      MarkdownCleaner.clean(note.content),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 13, color: theme.disabledColor),
+                                    )
+                                  : null,
                           trailing: Text(timeLabel,
                               style: TextStyle(fontSize: 12, color: theme.disabledColor)),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -264,6 +294,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ),
                       padding: const EdgeInsets.all(16),
                       child: TableCalendar<Note>(
+                        locale: _localeInitialized ? 'tr_TR' : null,
                         firstDay: DateTime.utc(2020, 1, 1),
                         lastDay: DateTime.utc(2030, 12, 31),
                         focusedDay: _focusedDay,
