@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -180,6 +181,8 @@ class _NoteListScreenState extends State<NoteListScreen> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): _showCommandPalette,
         const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _showCommandPalette,
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true, shift: true): _toggleSidebar,
+        const SingleActivator(LogicalKeyboardKey.keyB, meta: true, shift: true): _toggleSidebar,
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): _toggleSidebar,
         const SingleActivator(LogicalKeyboardKey.keyB, meta: true): _toggleSidebar,
         const SingleActivator(LogicalKeyboardKey.keyL, control: true, shift: true): _toggleNoteList,
@@ -187,11 +190,19 @@ class _NoteListScreenState extends State<NoteListScreen> {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true, shift: true): _toggleZenMode,
         const SingleActivator(LogicalKeyboardKey.keyF, meta: true, shift: true): _toggleZenMode,
         const SingleActivator(LogicalKeyboardKey.f11): _toggleZenMode,
+        if (_isZenMode)
+          const SingleActivator(LogicalKeyboardKey.escape): _toggleZenMode,
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): _createNote,
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _createNote,
         const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
             ShortcutsCheatsheetDialog.show(context),
         const SingleActivator(LogicalKeyboardKey.slash, meta: true): () =>
+            ShortcutsCheatsheetDialog.show(context),
+        const SingleActivator(LogicalKeyboardKey.slash, control: true, shift: true): () =>
+            ShortcutsCheatsheetDialog.show(context),
+        const SingleActivator(LogicalKeyboardKey.digit7, control: true, shift: true): () =>
+            ShortcutsCheatsheetDialog.show(context),
+        const SingleActivator(LogicalKeyboardKey.f1): () =>
             ShortcutsCheatsheetDialog.show(context),
       },
       child: Focus(
@@ -362,12 +373,27 @@ class _NoteListScreenState extends State<NoteListScreen> {
       onCreateFolder: _showCreateFolderDialog,
       onDropNoteToFolder: (note, folder) async {
         final noteProvider = Provider.of<NoteProvider>(context, listen: false);
-        await noteProvider.updateNote(note.copyWith(folderName: folder));
+        final isCurrentlyOpen =
+            note.id != null && _selectedNote?.id == note.id;
+        if (isCurrentlyOpen) {
+          await _flushDesktopEditor();
+        }
+        final latest = note.id != null
+            ? (noteProvider.getNoteById(note.id!) ?? note)
+            : note;
+        final updated = latest.copyWith(folderName: folder);
+        await noteProvider.updateNote(updated);
         if (!mounted) return;
+        if (isCurrentlyOpen) {
+          setState(() {
+            _selectedNote = noteProvider.getNoteById(note.id!) ?? updated;
+            _desktopEditorKey = GlobalKey<MarkdownEditorState>();
+          });
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '"${note.title.isEmpty ? 'Başlıksız Not' : note.title}" → $folder',
+              '"${latest.title.isEmpty ? 'Başlıksız Not' : latest.title}" → $folder',
             ),
             duration: const Duration(seconds: 2),
           ),
@@ -421,6 +447,11 @@ class _NoteListScreenState extends State<NoteListScreen> {
     );
     if (chosen == null || !mounted) return;
 
+    final includesSelected = _selectedNote?.id != null &&
+        _selectedNoteIds.contains(_selectedNote!.id);
+    if (includesSelected) {
+      await _flushDesktopEditor();
+    }
     final targets = noteProvider.notes
         .where((n) => n.id != null && _selectedNoteIds.contains(n.id))
         .toList();
@@ -429,6 +460,11 @@ class _NoteListScreenState extends State<NoteListScreen> {
     }
     if (!mounted) return;
     setState(() {
+      if (includesSelected && _selectedNote?.id != null) {
+        _selectedNote = noteProvider.getNoteById(_selectedNote!.id!) ??
+            _selectedNote!.copyWith(folderName: chosen);
+        _desktopEditorKey = GlobalKey<MarkdownEditorState>();
+      }
       _isMultiSelectMode = false;
       _selectedNoteIds.clear();
     });
@@ -477,6 +513,11 @@ class _NoteListScreenState extends State<NoteListScreen> {
     if (cleanTag == null || cleanTag.isEmpty || !mounted) return;
 
     final noteProvider = Provider.of<NoteProvider>(context, listen: false);
+    final includesSelected = _selectedNote?.id != null &&
+        _selectedNoteIds.contains(_selectedNote!.id);
+    if (includesSelected) {
+      await _flushDesktopEditor();
+    }
     final targets = noteProvider.notes
         .where((n) => n.id != null && _selectedNoteIds.contains(n.id))
         .toList();
@@ -489,6 +530,11 @@ class _NoteListScreenState extends State<NoteListScreen> {
     }
     if (!mounted) return;
     setState(() {
+      if (includesSelected && _selectedNote?.id != null) {
+        _selectedNote = noteProvider.getNoteById(_selectedNote!.id!) ??
+            _selectedNote;
+        _desktopEditorKey = GlobalKey<MarkdownEditorState>();
+      }
       _isMultiSelectMode = false;
       _selectedNoteIds.clear();
     });
@@ -953,55 +999,68 @@ class _NoteListScreenState extends State<NoteListScreen> {
                         onExport: () => _showExportOptions(note),
                       );
                       if (_isMultiSelectMode) return tile;
+                      final feedbackPill = Material(
+                        elevation: 8,
+                        borderRadius: BorderRadius.circular(10),
+                        color: Theme.of(context).colorScheme.surface,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.description_outlined,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 200),
+                                child: Text(
+                                  note.title.isEmpty
+                                      ? 'Başlıksız Not'
+                                      : note.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      final isTouchDevice = !kIsWeb &&
+                          (defaultTargetPlatform == TargetPlatform.android ||
+                              defaultTargetPlatform == TargetPlatform.iOS);
+                      if (isTouchDevice) {
+                        return LongPressDraggable<Note>(
+                          data: note,
+                          dragAnchorStrategy: pointerDragAnchorStrategy,
+                          feedback: feedbackPill,
+                          childWhenDragging: Opacity(opacity: 0.4, child: tile),
+                          child: tile,
+                        );
+                      }
                       return Draggable<Note>(
                         data: note,
                         dragAnchorStrategy: pointerDragAnchorStrategy,
-                        feedback: Material(
-                          elevation: 8,
-                          borderRadius: BorderRadius.circular(10),
-                          color: Theme.of(context).colorScheme.surface,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.5),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.description_outlined,
-                                  size: 16,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                const SizedBox(width: 8),
-                                ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 200),
-                                  child: Text(
-                                    note.title.isEmpty
-                                        ? 'Başlıksız Not'
-                                        : note.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        feedback: feedbackPill,
                         childWhenDragging: Opacity(opacity: 0.4, child: tile),
                         child: tile,
                       );

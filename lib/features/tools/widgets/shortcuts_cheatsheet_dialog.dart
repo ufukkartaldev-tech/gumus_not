@@ -22,10 +22,10 @@ class ShortcutsCheatsheetDialog extends StatelessWidget {
     ShortcutSection('Genel & Gezinme', [
       ShortcutEntry('Ctrl + K', 'Komut Paletini aç'),
       ShortcutEntry('Ctrl + N', 'Yeni not oluştur'),
-      ShortcutEntry('Ctrl + /', 'Klavye kısayolları rehberini göster'),
+      ShortcutEntry('Ctrl + /  •  F1', 'Klavye kısayolları rehberini göster'),
     ]),
     ShortcutSection('Masaüstü Düzeni', [
-      ShortcutEntry('Ctrl + B', 'Sol kenar çubuğunu aç / daralt'),
+      ShortcutEntry('Ctrl + Shift + B', 'Sol kenar çubuğunu aç / daralt'),
       ShortcutEntry('Ctrl + Shift + L', 'Not listesi panelini aç / daralt'),
       ShortcutEntry('F11 / Ctrl + Shift + F', 'Zen Odak Modunu aç / kapat'),
     ]),
