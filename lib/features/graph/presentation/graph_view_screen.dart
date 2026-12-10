@@ -37,6 +37,8 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   bool _isPhysicsActive = true;
   bool _isInitialized = false;
   bool _isFrameInFlight = false;
+  NoteProvider? _noteProvider;
+  String _lastNotesSignature = '';
 
   // Performance monitoring
   final Stopwatch _frameStopwatch = Stopwatch();
@@ -54,7 +56,34 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider = Provider.of<NoteProvider>(context, listen: false);
+    if (!identical(_noteProvider, provider)) {
+      _noteProvider?.removeListener(_handleNotesChanged);
+      _noteProvider = provider;
+      _noteProvider!.addListener(_handleNotesChanged);
+    }
+  }
+
+  String _computeNotesSignature(List<dynamic> notes) {
+    final buffer = StringBuffer('${notes.length}:');
+    for (final note in notes) {
+      buffer.write('${note.id}@${note.updatedAt},');
+    }
+    return buffer.toString();
+  }
+
+  void _handleNotesChanged() {
+    if (!mounted || _noteProvider == null) return;
+    final nextSig = _computeNotesSignature(_noteProvider!.notes);
+    if (nextSig == _lastNotesSignature) return;
+    _rebuildGraphForQuery(_searchQuery);
+  }
+
+  @override
   void dispose() {
+    _noteProvider?.removeListener(_handleNotesChanged);
     _disposeServices();
     _searchController.dispose();
     _graphController.dispose();
@@ -92,6 +121,7 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
 
   Future<void> _rebuildGraphForQuery(String query) async {
     final allNotes = Provider.of<NoteProvider>(context, listen: false).notes;
+    _lastNotesSignature = _computeNotesSignature(allNotes);
     final trimmed = query.trim().toLowerCase();
     final filteredNotes = trimmed.isEmpty
         ? allNotes
@@ -267,13 +297,20 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
     }
 
     if (node.noteId != null) {
+      final wasPhysicsActive = _isPhysicsActive;
       _togglePhysics(false);
 
       final noteProvider = Provider.of<NoteProvider>(context, listen: false);
       final note = noteProvider.getNoteById(node.noteId!);
 
       if (note != null) {
-        Navigator.of(context).pushNamed('/note-editor', arguments: note);
+        Navigator.of(context).pushNamed('/note-editor', arguments: note).then((_) {
+          if (!mounted) return;
+          _rebuildGraphForQuery(_searchQuery);
+          if (wasPhysicsActive) {
+            _togglePhysics(true);
+          }
+        });
       }
     }
   }

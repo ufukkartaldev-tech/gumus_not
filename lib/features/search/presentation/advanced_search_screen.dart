@@ -41,28 +41,34 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
 
     // Filter by text query
     if (query.isNotEmpty) {
+      final queryLower = query.toLowerCase();
       results = results.where((note) {
         bool matches = false;
-        
-        if (_searchInTitle && note.title.toLowerCase().contains(query.toLowerCase())) {
+
+        if (_searchInTitle && note.title.toLowerCase().contains(queryLower)) {
           matches = true;
         }
-        
-        if (_searchInContent && note.content.toLowerCase().contains(query.toLowerCase())) {
+
+        if (_searchInContent &&
+            !note.isEncrypted &&
+            note.content.toLowerCase().contains(queryLower)) {
           matches = true;
         }
-        
-        if (_searchInTags && note.tags.any((tag) => tag.toLowerCase().contains(query.toLowerCase()))) {
+
+        if (_searchInTags &&
+            note.allTags.any((tag) => tag.toLowerCase().contains(queryLower))) {
           matches = true;
         }
-        
+
         return matches;
       }).toList();
     }
 
     // Filter by tag
     if (_selectedTag.isNotEmpty) {
-      results = results.where((note) => note.tags.contains(_selectedTag)).toList();
+      results = results
+          .where((note) => note.allTags.contains(_selectedTag))
+          .toList();
     }
 
     // Filter by date range
@@ -71,7 +77,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
     }
     
     if (_endDate != null) {
-      final endOfDay = DateTime(_endDate!.year, _endDate!.month, _endDate!.day, 23, 59, 59);
+      final endOfDay = DateTime(_endDate!.year, _endDate!.month, _endDate!.day, 23, 59, 59, 999);
       results = results.where((note) => note.updatedAt <= endOfDay.millisecondsSinceEpoch).toList();
     }
 
