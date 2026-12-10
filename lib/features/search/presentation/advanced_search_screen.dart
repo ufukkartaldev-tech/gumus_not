@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 
@@ -41,22 +42,25 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
 
     // Filter by text query
     if (query.isNotEmpty) {
-      final queryLower = query.toLowerCase();
+      final queryLower = TurkishTextUtils.toLowerCase(query);
       results = results.where((note) {
         bool matches = false;
 
-        if (_searchInTitle && note.title.toLowerCase().contains(queryLower)) {
+        if (_searchInTitle &&
+            TurkishTextUtils.toLowerCase(note.title).contains(queryLower)) {
           matches = true;
         }
 
         if (_searchInContent &&
             !note.isEncrypted &&
-            note.content.toLowerCase().contains(queryLower)) {
+            TurkishTextUtils.toLowerCase(note.content).contains(queryLower)) {
           matches = true;
         }
 
         if (_searchInTags &&
-            note.allTags.any((tag) => tag.toLowerCase().contains(queryLower))) {
+            note.allTags.any(
+              (tag) => TurkishTextUtils.toLowerCase(tag).contains(queryLower),
+            )) {
           matches = true;
         }
 
@@ -102,12 +106,13 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: CustomScrollView(
+        slivers: [
           // Search Form
-          Container(
-            padding: const EdgeInsets.all(16),
-            child: Column(
+          SliverToBoxAdapter(
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Text Search
@@ -290,12 +295,11 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                 ),
               ],
             ),
+            ),
           ),
-          
+
           // Search Results
-          Expanded(
-            child: _buildSearchResults(),
-          ),
+          _buildSearchResultsSliver(),
         ],
       ),
     );
@@ -316,92 +320,103 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
     );
   }
 
-  Widget _buildSearchResults() {
+  Widget _buildSearchResultsSliver() {
     if (_searchResults.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.search_off_rounded,
-              size: 64,
-              color: Theme.of(context).disabledColor,
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.search_off_rounded,
+                  size: 64,
+                  color: Theme.of(context).disabledColor,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Sonuç bulunamadı',
+                  style: TextStyle(
+                    color: Theme.of(context).disabledColor,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Sonuç bulunamadı',
-              style: TextStyle(
-                color: Theme.of(context).disabledColor,
-                fontSize: 16,
-              ),
-            ),
-          ],
+          ),
         ),
       );
     }
 
-    return ListView.builder(
+    return SliverPadding(
       padding: const EdgeInsets.all(16),
-      itemCount: _searchResults.length,
-      itemBuilder: (context, index) {
-        final note = _searchResults[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            title: Text(note.title),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  note.excerpt,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final note = _searchResults[index];
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                title: Text(note.title),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (note.tags.isNotEmpty) ...[
-                      ...note.tags.take(3).map((tag) => Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: Chip(
-                          label: Text('#$tag'),
-                          backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                          labelStyle: TextStyle(
-                            color: Theme.of(context).primaryColor,
-                            fontSize: 10,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      )),
-                      if (note.tags.length > 3)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: Text(
-                            '+${note.tags.length - 3}',
-                            style: TextStyle(
-                              color: Theme.of(context).disabledColor,
+                    Text(
+                      note.excerpt,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (note.tags.isNotEmpty) ...[
+                          ...note.tags.take(3).map((tag) => Chip(
+                            label: Text('#$tag'),
+                            backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                            labelStyle: TextStyle(
+                              color: Theme.of(context).primaryColor,
                               fontSize: 10,
                             ),
-                          ),
-                        ),
-                    ],
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          )),
+                          if (note.tags.length > 3)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Text(
+                                '+${note.tags.length - 3}',
+                                style: TextStyle(
+                                  color: Theme.of(context).disabledColor,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
-            trailing: Text(
-              _formatDate(note.updatedAt),
-              style: TextStyle(
-                color: Theme.of(context).disabledColor,
-                fontSize: 12,
+                trailing: Text(
+                  _formatDate(note.updatedAt),
+                  style: TextStyle(
+                    color: Theme.of(context).disabledColor,
+                    fontSize: 12,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.of(context).pop(note);
+                },
               ),
-            ),
-            onTap: () {
-              Navigator.of(context).pop(note);
-            },
-          ),
-        );
-      },
+            );
+          },
+          childCount: _searchResults.length,
+        ),
+      ),
     );
   }
 

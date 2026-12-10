@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/graph/models/graph_models.dart';
 import 'package:connected_notebook/features/graph/builder/graph_builder.dart';
@@ -122,12 +123,16 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   Future<void> _rebuildGraphForQuery(String query) async {
     final allNotes = Provider.of<NoteProvider>(context, listen: false).notes;
     _lastNotesSignature = _computeNotesSignature(allNotes);
-    final trimmed = query.trim().toLowerCase();
+    final trimmed = TurkishTextUtils.toLowerCase(query.trim());
     final filteredNotes = trimmed.isEmpty
         ? allNotes
         : allNotes.where((note) {
-            if (note.title.toLowerCase().contains(trimmed)) return true;
-            if (note.allTags.any((t) => t.toLowerCase().contains(trimmed))) {
+            if (TurkishTextUtils.toLowerCase(note.title).contains(trimmed)) {
+              return true;
+            }
+            if (note.allTags.any(
+              (t) => TurkishTextUtils.toLowerCase(t).contains(trimmed),
+            )) {
               return true;
             }
             return false;

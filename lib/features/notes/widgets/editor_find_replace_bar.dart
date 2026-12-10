@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
 import 'package:connected_notebook/features/notes/widgets/markdown_live_controller.dart';
 
 /// Floating Find & Replace bar (`Ctrl+F` / `Ctrl+H`) for [MarkdownEditor].
@@ -61,20 +62,8 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
 
   /// Turkish-aware 1-to-1 character lowercasing so `'İstanbul'` matches
   /// `'istanbul'` and `'IĞDIR'` matches `'ığdır'` without shifting offsets.
-  static String normalizeTurkishLower(String input) {
-    final buffer = StringBuffer();
-    for (var i = 0; i < input.length; i++) {
-      final ch = input[i];
-      if (ch == 'İ') {
-        buffer.write('i');
-      } else if (ch == 'I') {
-        buffer.write('ı');
-      } else {
-        buffer.write(ch.toLowerCase());
-      }
-    }
-    return buffer.toString();
-  }
+  static String normalizeTurkishLower(String input) =>
+      TurkishTextUtils.toLowerCase(input);
 
   void _syncHighlights() {
     final controller = widget.contentController;

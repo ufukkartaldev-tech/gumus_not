@@ -10,6 +10,7 @@ import 'package:connected_notebook/features/notes/presentation/tag_management_sc
 import 'package:connected_notebook/features/search/presentation/advanced_search_screen.dart';
 import 'package:connected_notebook/features/notes/widgets/note_template_manager.dart';
 import 'package:connected_notebook/core/utils/markdown_cleaner.dart';
+import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
 import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/features/tools/widgets/shortcuts_cheatsheet_dialog.dart';
 
@@ -76,6 +77,7 @@ class CommandPalette extends StatefulWidget {
 class _CommandPaletteState extends State<CommandPalette> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
+  final FocusNode _keyboardFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _selectedItemKey = GlobalKey();
 
@@ -95,6 +97,7 @@ class _CommandPaletteState extends State<CommandPalette> {
   void dispose() {
     _searchController.dispose();
     _inputFocusNode.dispose();
+    _keyboardFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -203,13 +206,14 @@ class _CommandPaletteState extends State<CommandPalette> {
       filtered = filtered.where((i) => i.category == 'NOTLAR').toList();
     }
 
-    // Filter by query string
+    // Filter by query string (Turkish-aware case folding)
     if (_query.trim().isNotEmpty) {
-      final q = _query.toLowerCase();
+      final q = TurkishTextUtils.toLowerCase(_query);
       filtered = filtered.where((i) {
-        final inTitle = i.title.toLowerCase().contains(q);
-        final inSub = i.subtitle?.toLowerCase().contains(q) ?? false;
-        final inCategory = i.category.toLowerCase().contains(q);
+        final inTitle = TurkishTextUtils.toLowerCase(i.title).contains(q);
+        final inSub = i.subtitle != null &&
+            TurkishTextUtils.toLowerCase(i.subtitle!).contains(q);
+        final inCategory = TurkishTextUtils.toLowerCase(i.category).contains(q);
         return inTitle || inSub || inCategory;
       }).toList();
     }
@@ -235,9 +239,13 @@ class _CommandPaletteState extends State<CommandPalette> {
         category: 'HIZLI EYLEMLER',
         shortcut: 'Ctrl+N',
         action: () {
-          Navigator.of(context).pushNamed('/note-editor').then((_) {
-            noteProvider.loadNotes();
-          });
+          if (widget.onNoteSelected != null) {
+            widget.onNoteSelected!(null);
+          } else {
+            Navigator.of(context).pushNamed('/note-editor').then((_) {
+              noteProvider.loadNotes();
+            });
+          }
         },
       ),
 
@@ -576,7 +584,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     }
 
     return KeyboardListener(
-      focusNode: FocusNode(),
+      focusNode: _keyboardFocusNode,
       onKeyEvent: _handleKeyEvent,
       child: Align(
         alignment: Alignment.topCenter,

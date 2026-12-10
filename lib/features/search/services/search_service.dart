@@ -1,6 +1,7 @@
 import 'dart:isolate';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 
 class SearchService {
@@ -72,7 +73,7 @@ class SearchService {
     List<Note> allNotes, {
     int? referenceTimestampMs,
   }) {
-    final normalizedQuery = query.toLowerCase().trim();
+    final normalizedQuery = TurkishTextUtils.toLowerCase(query).trim();
     if (normalizedQuery.isEmpty) return allNotes;
     if (allNotes.isEmpty) return const [];
 
@@ -92,7 +93,7 @@ class SearchService {
       final int nodeKey = note.id ?? -(index + 1);
 
       int score = 0;
-      final title = note.title.toLowerCase();
+      final title = TurkishTextUtils.toLowerCase(note.title);
 
       // 1. BAŞLIK KONTROLLERİ (Tam -> Ön-Ek -> Alt-Dizge -> Bulanık)
       if (title == normalizedQuery) {
@@ -127,7 +128,7 @@ class SearchService {
       // 2. ETİKET KONTROLLERİ
       final rawTags = note.allTags;
       for (int t = 0; t < rawTags.length; t++) {
-        final tag = rawTags[t].toLowerCase();
+        final tag = TurkishTextUtils.toLowerCase(rawTags[t]);
         if (tag == normalizedQuery) {
           score += scoreExactTag;
         } else if (tag.contains(normalizedQuery)) {
@@ -147,7 +148,7 @@ class SearchService {
 
       // 3. İÇERİK KONTROLÜ (Logaritmik TF; şifreli notlar kesinlikle hariç)
       if (!note.isEncrypted && !isStopWord && note.content.isNotEmpty) {
-        final contentLower = note.content.toLowerCase();
+        final contentLower = TurkishTextUtils.toLowerCase(note.content);
         final occurrences = _countOccurrences(contentLower, normalizedQuery);
         if (occurrences > 0) {
           score += (scoreContentMatch * (1.0 + log(occurrences))).round();
