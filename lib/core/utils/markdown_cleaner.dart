@@ -1,3 +1,5 @@
+import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
+
 /// Utility class to strip raw markdown formatting and produce clean, human-readable plain text.
 class MarkdownCleaner {
   MarkdownCleaner._();
@@ -189,5 +191,81 @@ class MarkdownCleaner {
     }
 
     return tags.toList();
+  }
+
+  /// Renames standalone inline `#oldTag` occurrences to `#newTag` in [markdown],
+  /// preserving fenced code blocks, headings, inline code spans, wikilinks,
+  /// markdown link targets, and URLs.
+  static String renameHashtag(
+    String markdown,
+    String oldTag,
+    String newTag,
+  ) {
+    final normalizedOld = TurkishTextUtils.toLowerCase(oldTag.trim());
+    final cleanNew = newTag.trim().replaceFirst(RegExp(r'^#+'), '');
+    if (normalizedOld.isEmpty || cleanNew.isEmpty || !markdown.contains('#')) {
+      return markdown;
+    }
+
+    final lines = markdown.split('\n');
+    String? openFence;
+    final out = <String>[];
+
+    for (final line in lines) {
+      final fence = _fencePattern.firstMatch(line);
+      if (openFence != null) {
+        final marker = fence?.group(1);
+        if (marker != null &&
+            marker[0] == openFence[0] &&
+            marker.length >= openFence.length &&
+            line.substring(fence!.end).trim().isEmpty) {
+          openFence = null;
+        }
+        out.add(line);
+        continue;
+      }
+      if (fence != null) {
+        openFence = fence.group(1);
+        out.add(line);
+        continue;
+      }
+
+      if (_headingPattern.hasMatch(line.trim()) || !line.contains('#')) {
+        out.add(line);
+        continue;
+      }
+
+      final protectedRanges = <({int start, int end})>[
+        for (final m in _inlineCodePattern.allMatches(line))
+          (start: m.start, end: m.end),
+        for (final m in _wikiLinkPattern.allMatches(line))
+          (start: m.start, end: m.end),
+        for (final m in _markdownLinkTargetPattern.allMatches(line))
+          (start: m.start, end: m.end),
+        for (final m in _urlPattern.allMatches(line))
+          (start: m.start, end: m.end),
+      ];
+
+      bool isProtected(int index) {
+        for (final r in protectedRanges) {
+          if (index >= r.start && index < r.end) return true;
+        }
+        return false;
+      }
+
+      final replaced = line.replaceAllMapped(_hashtagPattern, (match) {
+        final full = match.group(0)!;
+        final tag = match.group(1);
+        if (tag == null) return full;
+        final hashOffset = match.start + full.indexOf('#');
+        if (isProtected(hashOffset)) return full;
+        if (TurkishTextUtils.toLowerCase(tag) != normalizedOld) return full;
+        final prefix = full.substring(0, full.indexOf('#'));
+        return '$prefix#$cleanNew';
+      });
+      out.add(replaced);
+    }
+
+    return out.join('\n');
   }
 }

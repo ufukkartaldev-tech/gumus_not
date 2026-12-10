@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:connected_notebook/core/utils/markdown_cleaner.dart';
+import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/widgets/tag_cloud_widget.dart';
 
@@ -34,10 +36,16 @@ class _TagManagementScreenState extends State<TagManagementScreen> {
           final tagFrequency = noteProvider.getTagFrequency();
           final allTags = tagFrequency.keys.toList();
           
-          // Filter tags based on search
+          // Filter tags based on search (Turkish-aware)
+          final queryLower = TurkishTextUtils.toLowerCase(_searchQuery);
           final filteredTags = _searchQuery.isEmpty
               ? allTags
-              : allTags.where((tag) => tag.toLowerCase().contains(_searchQuery.toLowerCase())).toList();
+              : allTags
+                  .where(
+                    (tag) =>
+                        TurkishTextUtils.toLowerCase(tag).contains(queryLower),
+                  )
+                  .toList();
 
           return Column(
             children: [
@@ -157,7 +165,7 @@ class _TagManagementScreenState extends State<TagManagementScreen> {
                               leading: CircleAvatar(
                                 backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
                                 child: Text(
-                                  '#$tag'[0].toUpperCase(),
+                                  tag.isNotEmpty ? tag[0].toUpperCase() : '#',
                                   style: TextStyle(
                                     color: Theme.of(context).primaryColor,
                                     fontWeight: FontWeight.bold,
@@ -228,7 +236,8 @@ class _TagManagementScreenState extends State<TagManagementScreen> {
           ),
           TextButton(
             onPressed: () {
-              final newTag = controller.text.trim().toLowerCase().replaceAll(' ', '_');
+              final raw = controller.text.trim().replaceFirst(RegExp(r'^#+'), '');
+              final newTag = TurkishTextUtils.toLowerCase(raw).replaceAll(' ', '_');
               if (newTag.isNotEmpty && newTag != oldTag) {
                 _renameTag(oldTag, newTag);
               }
@@ -241,14 +250,31 @@ class _TagManagementScreenState extends State<TagManagementScreen> {
     );
   }
 
-  void _renameTag(String oldTag, String newTag) {
+  Future<void> _renameTag(String oldTag, String newTag) async {
     final noteProvider = Provider.of<NoteProvider>(context, listen: false);
     final notes = noteProvider.getNotesByTag(oldTag);
-    
+    final oldLower = TurkishTextUtils.toLowerCase(oldTag);
+
     for (final note in notes) {
-      final updatedTags = note.tags.map((tag) => tag == oldTag ? newTag : tag).toList();
-      final updatedNote = note.copyWith(tags: updatedTags);
-      noteProvider.updateNote(updatedNote);
+      final seen = <String>{};
+      final updatedTags = <String>[];
+      for (final tag in note.tags) {
+        final candidate =
+            TurkishTextUtils.toLowerCase(tag) == oldLower ? newTag : tag;
+        if (seen.add(TurkishTextUtils.toLowerCase(candidate))) {
+          updatedTags.add(candidate);
+        }
+      }
+
+      final updatedContent = note.isEncrypted
+          ? note.content
+          : MarkdownCleaner.renameHashtag(note.content, oldTag, newTag);
+
+      final updatedNote = note.copyWith(
+        tags: updatedTags,
+        content: updatedContent,
+      );
+      await noteProvider.updateNote(updatedNote);
     }
   }
 }
