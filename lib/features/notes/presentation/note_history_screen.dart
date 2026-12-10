@@ -76,12 +76,15 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
     final commit = _selectedCommit;
     if (commit == null) return;
 
+    final shortHash = commit.commitHash.length >= 7
+        ? commit.commitHash.substring(0, 7)
+        : commit.commitHash;
     final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Bu Sürümü Geri Yükle'),
             content: Text(
-              '"${commit.message}" (${commit.commitHash.substring(0, 7)}) sürümünün içeriği editöre yüklensin mi?',
+              '"${commit.message}" ($shortHash) sürümünün içeriği editöre yüklensin mi?',
             ),
             actions: [
               TextButton(
@@ -137,16 +140,25 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Sürüm Geçmişi — ${widget.noteTitle}'),
+        title: Text(
+          'Sürüm Geçmişi — ${widget.noteTitle}',
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           if (_selectedCommit != null)
             Padding(
               padding: const EdgeInsets.only(right: 12),
-              child: ElevatedButton.icon(
-                onPressed: _restoreSelectedCommit,
-                icon: const Icon(Icons.restore_rounded, size: 18),
-                label: const Text('Bu Sürümü Geri Yükle'),
-              ),
+              child: isWide
+                  ? ElevatedButton.icon(
+                      onPressed: _restoreSelectedCommit,
+                      icon: const Icon(Icons.restore_rounded, size: 18),
+                      label: const Text('Bu Sürümü Geri Yükle'),
+                    )
+                  : IconButton(
+                      onPressed: _restoreSelectedCommit,
+                      icon: const Icon(Icons.restore_rounded),
+                      tooltip: 'Bu Sürümü Geri Yükle',
+                    ),
             ),
         ],
       ),

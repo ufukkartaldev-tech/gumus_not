@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:connected_notebook/features/notes/widgets/editor_find_replace_bar.dart';
+import 'package:connected_notebook/features/notes/widgets/markdown_live_controller.dart';
 
 void main() {
   testWidgets('finds matches, navigates, and replaces current and all occurrences',
@@ -52,5 +53,45 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.close_rounded));
     expect(closed, isTrue);
+  });
+
+  testWidgets('supports Turkish case-insensitive search and live controller highlights',
+      (tester) async {
+    final contentController = MarkdownLivePreviewController(
+      text: 'İstanbul ve istanbul, IĞDIR ve ığdır.',
+    );
+    final contentFocus = FocusNode();
+
+    addTearDown(() {
+      contentController.dispose();
+      contentFocus.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EditorFindReplaceBar(
+            contentController: contentController,
+            contentFocusNode: contentFocus,
+            initialShowReplace: true,
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField).first, 'istanbul');
+    await tester.pump();
+    expect(find.text('1 / 2'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, 'Ankara');
+    await tester.tap(find.text('Tümü'));
+    await tester.pump();
+    expect(contentController.text, 'Ankara ve Ankara, IĞDIR ve ığdır.');
+
+    await tester.enterText(find.byType(TextField).first, 'ığdır');
+    await tester.pump();
+    expect(find.text('1 / 2'), findsOneWidget);
   });
 }

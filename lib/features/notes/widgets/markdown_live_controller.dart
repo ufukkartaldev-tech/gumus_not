@@ -32,6 +32,27 @@ class MarkdownLivePreviewController extends TextEditingController {
 
   String? _lastParsedText;
   List<String>? _cachedLines;
+  List<({int start, int end})> _searchMatches = const [];
+  int _activeSearchMatchIndex = -1;
+
+  /// Sets in-editor search highlight ranges (e.g. from Find & Replace bar)
+  /// so matches remain visibly highlighted even while focus is in the Find input.
+  void setSearchHighlights(
+    List<({int start, int end})> matches, {
+    int activeIndex = -1,
+  }) {
+    _searchMatches = matches;
+    _activeSearchMatchIndex = activeIndex;
+    notifyListeners();
+  }
+
+  /// Clears any active search highlight ranges.
+  void clearSearchHighlights() {
+    if (_searchMatches.isEmpty && _activeSearchMatchIndex == -1) return;
+    _searchMatches = const [];
+    _activeSearchMatchIndex = -1;
+    notifyListeners();
+  }
 
   int _debugCacheHitCount = 0;
   int _debugRegexRunCount = 0;
@@ -134,9 +155,10 @@ class MarkdownLivePreviewController extends TextEditingController {
       );
 
       final cachedSpans = _lineSpanCache[cacheKey];
+      final List<InlineSpan> resolvedLineSpans;
       if (cachedSpans != null) {
         _debugCacheHitCount++;
-        spans.addAll(cachedSpans);
+        resolvedLineSpans = cachedSpans;
       } else {
         final lineSpans = <InlineSpan>[];
         if (isFence) {
@@ -177,8 +199,22 @@ class MarkdownLivePreviewController extends TextEditingController {
         if (_lineSpanCache.length >= _maxCacheEntries) {
           _lineSpanCache.clear();
         }
-        _lineSpanCache[cacheKey] = List.unmodifiable(lineSpans);
-        spans.addAll(lineSpans);
+        final frozen = List<InlineSpan>.unmodifiable(lineSpans);
+        _lineSpanCache[cacheKey] = frozen;
+        resolvedLineSpans = frozen;
+      }
+
+      if (_searchMatches.isEmpty) {
+        spans.addAll(resolvedLineSpans);
+      } else {
+        spans.addAll(
+          _applySearchHighlightsToLine(
+            resolvedLineSpans,
+            lineStart: currentOffset,
+            lineEnd: lineEnd,
+            isDark: isDark,
+          ),
+        );
       }
 
       if (isFence) {
@@ -193,6 +229,78 @@ class MarkdownLivePreviewController extends TextEditingController {
     }
 
     return TextSpan(style: defaultStyle, children: spans);
+  }
+
+  List<InlineSpan> _applySearchHighlightsToLine(
+    List<InlineSpan> lineSpans, {
+    required int lineStart,
+    required int lineEnd,
+    required bool isDark,
+  }) {
+    final overlapping = <({int start, int end, bool isActive})>[];
+    for (var i = 0; i < _searchMatches.length; i++) {
+      final m = _searchMatches[i];
+      if (m.end <= lineStart || m.start >= lineEnd) continue;
+      overlapping.add((
+        start: m.start.clamp(lineStart, lineEnd),
+        end: m.end.clamp(lineStart, lineEnd),
+        isActive: i == _activeSearchMatchIndex,
+      ));
+    }
+    if (overlapping.isEmpty) return lineSpans;
+
+    final activeBg = Colors.orange.withValues(alpha: isDark ? 0.65 : 0.55);
+    final matchBg = Colors.amber.withValues(alpha: isDark ? 0.35 : 0.38);
+
+    final out = <InlineSpan>[];
+    var cursor = lineStart;
+    for (final span in lineSpans) {
+      if (span is! TextSpan || span.text == null || span.text!.isEmpty) {
+        out.add(span);
+        continue;
+      }
+      final spanText = span.text!;
+      final spanStart = cursor;
+      final spanEnd = spanStart + spanText.length;
+      cursor = spanEnd;
+
+      var pos = spanStart;
+      for (final match in overlapping) {
+        if (match.end <= pos) continue;
+        if (match.start >= spanEnd) break;
+
+        final segStart = match.start.clamp(pos, spanEnd);
+        final segEnd = match.end.clamp(pos, spanEnd);
+        if (segStart > pos) {
+          out.add(
+            TextSpan(
+              text: spanText.substring(pos - spanStart, segStart - spanStart),
+              style: span.style,
+            ),
+          );
+        }
+        if (segEnd > segStart) {
+          out.add(
+            TextSpan(
+              text: spanText.substring(segStart - spanStart, segEnd - spanStart),
+              style: (span.style ?? const TextStyle()).copyWith(
+                backgroundColor: match.isActive ? activeBg : matchBg,
+              ),
+            ),
+          );
+        }
+        pos = segEnd;
+      }
+      if (pos < spanEnd) {
+        out.add(
+          TextSpan(
+            text: spanText.substring(pos - spanStart),
+            style: span.style,
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   void _renderLine({

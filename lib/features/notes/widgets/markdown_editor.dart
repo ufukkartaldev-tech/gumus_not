@@ -979,9 +979,19 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   }
 
   Future<void> _openNoteHistory() async {
-    final title = _titleController.text.trim().isNotEmpty
-        ? _titleController.text.trim()
-        : (widget.note?.title ?? 'Adsız Not');
+    if (_isEncrypted && !_isUnlocked) {
+      _showError('Şifreli notun sürüm geçmişini açmak için önce notun kilidini açın.');
+      return;
+    }
+
+    // Prefer the persisted note title so unsaved title edits still resolve the
+    // on-disk Markdown filename tracked by Git.
+    final persistedTitle = widget.note?.title.trim();
+    final title = (persistedTitle != null && persistedTitle.isNotEmpty)
+        ? persistedTitle
+        : (_titleController.text.trim().isNotEmpty
+            ? _titleController.text.trim()
+            : 'Adsız Not');
     final fileName = NoteMarkdownCodec.fileNameForTitle(title);
     final restoredContent = await Navigator.of(context).push<String>(
       MaterialPageRoute(
@@ -992,8 +1002,22 @@ class MarkdownEditorState extends State<MarkdownEditor> {
       ),
     );
     if (restoredContent != null && mounted) {
+      var contentToApply = restoredContent;
+      if (NoteEncryptionService.isEncryptedPayload(restoredContent)) {
+        try {
+          contentToApply = await _encryptionService.decrypt(restoredContent);
+        } catch (_) {
+          if (mounted) {
+            _showError(
+              'Bu şifreli sürüm çözülemedi. Kasa anahtarının açık olduğundan emin olun.',
+            );
+          }
+          return;
+        }
+      }
+      if (!mounted) return;
       setState(() {
-        _contentController.text = restoredContent;
+        _contentController.text = contentToApply;
         _isDirty = true;
       });
       _scheduleEmergencyDraft();
@@ -1373,12 +1397,16 @@ class MarkdownEditorState extends State<MarkdownEditor> {
               if (_isFindBarVisible && (!_isEncrypted || _isUnlocked))
                 Positioned(
                   top: 10,
+                  left: 16,
                   right: _isOutlineVisible ? 256 : 16,
-                  child: EditorFindReplaceBar(
-                    contentController: _contentController,
-                    contentFocusNode: _contentFocusNode,
-                    initialShowReplace: _showReplaceInFindBar,
-                    onClose: () => setState(() => _isFindBarVisible = false),
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: EditorFindReplaceBar(
+                      contentController: _contentController,
+                      contentFocusNode: _contentFocusNode,
+                      initialShowReplace: _showReplaceInFindBar,
+                      onClose: () => setState(() => _isFindBarVisible = false),
+                    ),
                   ),
                 ),
 

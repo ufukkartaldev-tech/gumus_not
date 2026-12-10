@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:connected_notebook/features/notes/widgets/markdown_live_controller.dart';
 
 /// Floating Find & Replace bar (`Ctrl+F` / `Ctrl+H`) for [MarkdownEditor].
 class EditorFindReplaceBar extends StatefulWidget {
@@ -28,6 +29,7 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
   late bool _showReplace;
   List<({int start, int end})> _matches = const [];
   int _currentIndex = 0;
+  bool _isSyncingHighlights = false;
 
   @override
   void initState() {
@@ -50,13 +52,59 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
   @override
   void dispose() {
     widget.contentController.removeListener(_recomputeMatches);
+    _clearHighlights();
     _findController.dispose();
     _replaceController.dispose();
     _findFocusNode.dispose();
     super.dispose();
   }
 
+  /// Turkish-aware 1-to-1 character lowercasing so `'İstanbul'` matches
+  /// `'istanbul'` and `'IĞDIR'` matches `'ığdır'` without shifting offsets.
+  static String normalizeTurkishLower(String input) {
+    final buffer = StringBuffer();
+    for (var i = 0; i < input.length; i++) {
+      final ch = input[i];
+      if (ch == 'İ') {
+        buffer.write('i');
+      } else if (ch == 'I') {
+        buffer.write('ı');
+      } else {
+        buffer.write(ch.toLowerCase());
+      }
+    }
+    return buffer.toString();
+  }
+
+  void _syncHighlights() {
+    final controller = widget.contentController;
+    if (controller is MarkdownLivePreviewController) {
+      _isSyncingHighlights = true;
+      try {
+        controller.setSearchHighlights(
+          _matches,
+          activeIndex: _matches.isEmpty ? -1 : _currentIndex,
+        );
+      } finally {
+        _isSyncingHighlights = false;
+      }
+    }
+  }
+
+  void _clearHighlights() {
+    final controller = widget.contentController;
+    if (controller is MarkdownLivePreviewController) {
+      _isSyncingHighlights = true;
+      try {
+        controller.clearSearchHighlights();
+      } finally {
+        _isSyncingHighlights = false;
+      }
+    }
+  }
+
   void _recomputeMatches({bool selectMatch = false}) {
+    if (_isSyncingHighlights) return;
     final query = _findController.text;
     if (query.isEmpty) {
       if (_matches.isNotEmpty) {
@@ -65,18 +113,19 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
           _currentIndex = 0;
         });
       }
+      _clearHighlights();
       return;
     }
 
-    final textLower = widget.contentController.text.toLowerCase();
-    final queryLower = query.toLowerCase();
+    final textLower = normalizeTurkishLower(widget.contentController.text);
+    final queryLower = normalizeTurkishLower(query);
     final found = <({int start, int end})>[];
     var searchFrom = 0;
     while (true) {
       final idx = textLower.indexOf(queryLower, searchFrom);
       if (idx == -1) break;
-      found.add((start: idx, end: idx + query.length));
-      searchFrom = idx + query.length;
+      found.add((start: idx, end: idx + queryLower.length));
+      searchFrom = idx + queryLower.length;
     }
 
     setState(() {
@@ -85,6 +134,7 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
           ? 0
           : _currentIndex.clamp(0, found.length - 1);
     });
+    _syncHighlights();
 
     if (selectMatch && found.isNotEmpty) {
       _selectCurrentMatch();
@@ -98,6 +148,7 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
       baseOffset: match.start,
       extentOffset: match.end,
     );
+    _syncHighlights();
   }
 
   void _nextMatch() {
@@ -135,11 +186,16 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
     final query = _findController.text;
     if (query.isEmpty || _matches.isEmpty) return;
     final replacement = _replaceController.text;
-    final pattern = RegExp(RegExp.escape(query), caseSensitive: false);
-    final updated = widget.contentController.text.replaceAll(
-      pattern,
-      replacement,
-    );
+    final original = widget.contentController.text;
+    final buffer = StringBuffer();
+    var lastEnd = 0;
+    for (final match in _matches) {
+      buffer.write(original.substring(lastEnd, match.start));
+      buffer.write(replacement);
+      lastEnd = match.end;
+    }
+    buffer.write(original.substring(lastEnd));
+    final updated = buffer.toString();
     widget.contentController.value = TextEditingValue(
       text: updated,
       selection: TextSelection.collapsed(offset: updated.length),
@@ -167,7 +223,7 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
         borderRadius: BorderRadius.circular(14),
         color: theme.cardTheme.color ?? theme.colorScheme.surface,
         child: Container(
-          width: 340,
+          constraints: const BoxConstraints(maxWidth: 340),
           padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
