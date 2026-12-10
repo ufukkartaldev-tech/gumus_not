@@ -867,6 +867,10 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
         var notes = noteProvider.searchResults;
 
+        if (_selectedTag != 'arsiv') {
+          notes = notes.where((n) => !n.tags.contains('arsiv')).toList();
+        }
+
         if (_selectedTag.isNotEmpty) {
           notes = notes.where((n) => n.allTags.contains(_selectedTag)).toList();
         }
@@ -1176,7 +1180,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
     // Geçici bir "Yeni Not" oluştur (İçeriği şablonlu veya boş)
     final newNote = Note(
-      title: 'Başlıksız Not', // Editörde kullanıcı değiştirecek
+      title: '', // Editörde placeholder gösterilir, boş bırakılırsa içerikten türetilir
       content: templateContent,
       createdAt: DateTime.now().millisecondsSinceEpoch,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
@@ -1368,10 +1372,13 @@ class _NoteListScreenState extends State<NoteListScreen> {
   }
 
   void _openRandomNote() {
-    final notes = Provider.of<NoteProvider>(context, listen: false).notes;
+    final notes = Provider.of<NoteProvider>(context, listen: false)
+        .notes
+        .where((n) => !n.tags.contains('arsiv'))
+        .toList();
     if (notes.isNotEmpty) {
-      final randomNote = (notes..shuffle()).first;
-      _selectNote(randomNote);
+      notes.shuffle();
+      _selectNote(notes.first);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Hiç not bulunamadı!')),
@@ -1381,28 +1388,34 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
   Future<void> _openDailyNote() async {
     final now = DateTime.now();
-    final title = 'Günlük Not: ${now.day}.${now.month}.${now.year}';
+    final isoTitle =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final legacyTitle = 'Günlük Not: ${now.day}.${now.month}.${now.year}';
     final noteProvider = Provider.of<NoteProvider>(context, listen: false);
     final notes = noteProvider.notes;
 
-    try {
-      final existingNote = notes.firstWhere((n) => n.title == title);
-      _selectNote(existingNote);
-    } catch (_) {
-      // Create new daily note
-      final newNote = Note(
-        title: title,
-        content: '# $title\n\n## Hedefler\n- [ ] \n\n## Notlar\n',
-        createdAt: now.millisecondsSinceEpoch,
-        updatedAt: now.millisecondsSinceEpoch,
-      );
-
-      await noteProvider.addNote(newNote);
-      await noteProvider.loadNotes();
-      if (!mounted) return;
-      final created = noteProvider.notes.firstWhere((n) => n.title == title);
-      _selectNote(created);
+    final existing = notes.where(
+      (n) => n.title == isoTitle || n.title == legacyTitle,
+    );
+    if (existing.isNotEmpty) {
+      _selectNote(existing.first);
+      return;
     }
+
+    // Create new daily note consistent with CalendarScreen format
+    final newNote = Note(
+      title: isoTitle,
+      content: '# $isoTitle\n\n## Hedefler\n- [ ] \n\n## Notlar\n',
+      createdAt: now.millisecondsSinceEpoch,
+      updatedAt: now.millisecondsSinceEpoch,
+      tags: ['günlük'],
+      folderName: 'Günlükler',
+      emojiIcon: '📅',
+    );
+
+    final created = await noteProvider.addNote(newNote);
+    if (!mounted) return;
+    _selectNote(created);
   }
 
   void _togglePin(Note note) {
@@ -1438,11 +1451,13 @@ class _NoteListScreenState extends State<NoteListScreen> {
       onOpenDailyNote: _openDailyNote,
       onOpenRandomNote: _openRandomNote,
       onSelectFolder: (folder) {
+        _searchDebounce?.cancel();
+        _searchController.clear();
+        Provider.of<NoteProvider>(context, listen: false).searchNotes('');
         setState(() {
           _selectedFolder = folder;
           _selectedTag = '';
           _showFavoritesOnly = false;
-          _searchController.clear();
         });
       },
       onSelectTag: (tag) {
