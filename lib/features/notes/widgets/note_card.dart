@@ -229,17 +229,21 @@ class _NoteCardState extends State<NoteCard>
                                           color: theme.disabledColor,
                                         ),
                                         const SizedBox(width: 4),
-                                        Text(
-                                          _formatDate(widget.note.updatedAt),
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w500,
-                                                fontSize: 11,
-                                                color: theme.disabledColor,
-                                              ),
+                                        Flexible(
+                                          child: Text(
+                                            _formatDate(widget.note.updatedAt),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w500,
+                                                  fontSize: 11,
+                                                  color: theme.disabledColor,
+                                                ),
+                                          ),
                                         ),
                                         if (!isEncrypted) ...[
-                                          const SizedBox(width: 8),
+                                          const SizedBox(width: 4),
                                           const Text(
                                             '•',
                                             style: TextStyle(
@@ -247,9 +251,10 @@ class _NoteCardState extends State<NoteCard>
                                               color: Colors.grey,
                                             ),
                                           ),
-                                          const SizedBox(width: 8),
+                                          const SizedBox(width: 4),
                                           Text(
                                             '${_calculateReadingTime(widget.note.content)} dk',
+                                            maxLines: 1,
                                             style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                                 fontSize: 11,
@@ -364,10 +369,16 @@ class _NoteCardState extends State<NoteCard>
 
                               if (_isHovered ||
                                   MediaQuery.of(context).size.width < 1200)
-                                _buildActionButtons(
-                                  theme,
-                                  context,
-                                  isEncrypted,
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: _buildActionButtons(
+                                      theme,
+                                      context,
+                                      isEncrypted,
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),

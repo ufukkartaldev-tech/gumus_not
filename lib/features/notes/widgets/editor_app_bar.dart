@@ -81,25 +81,28 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isCompact = MediaQuery.of(context).size.width < 520;
 
     return CustomAppBar(
-      title: statusLabel,
+      title: isCompact ? '' : statusLabel,
       showBackButton: true,
       onBackPressed: onBackPressed,
       actions: [
-        // Vault Lock / Unlock Toggle
-        IconButton(
-          icon: Icon(
-            !isEncrypted
-                ? Icons.lock_outline
-                : (isUnlocked ? Icons.lock_open : Icons.lock),
-            color: isEncrypted ? theme.colorScheme.primary : null,
+        // Vault Lock / Unlock Toggle (moved to overflow menu on compact phones)
+        if (!isCompact || isEncrypted)
+          IconButton(
+            icon: Icon(
+              !isEncrypted
+                  ? Icons.lock_outline
+                  : (isUnlocked ? Icons.lock_open : Icons.lock),
+              color: isEncrypted ? theme.colorScheme.primary : null,
+            ),
+            visualDensity: isCompact ? VisualDensity.compact : null,
+            onPressed: onToggleEncryption,
+            tooltip: !isEncrypted
+                ? 'Notu Şifrele'
+                : (isUnlocked ? 'Şifrelemeyi Kaldır' : 'Kasayı Aç'),
           ),
-          onPressed: onToggleEncryption,
-          tooltip: !isEncrypted
-              ? 'Notu Şifrele'
-              : (isUnlocked ? 'Şifrelemeyi Kaldır' : 'Kasayı Aç'),
-        ),
 
         // Live Preview / Preview Toggle
         IconButton(
@@ -107,6 +110,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
             isPreviewMode ? Icons.edit_note_rounded : Icons.remove_red_eye_outlined,
             color: isPreviewMode ? theme.colorScheme.primary : null,
           ),
+          visualDensity: isCompact ? VisualDensity.compact : null,
           onPressed: onTogglePreview,
           tooltip: isPreviewMode ? 'Düzenleme Modu' : 'Tam Önizleme',
         ),
@@ -126,15 +130,17 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
                 : 'Yan Yana Canlı Önizleme',
           ),
 
-        // Voice Note Toggle
-        IconButton(
-          icon: Icon(
-            isRecording ? Icons.mic : Icons.mic_none,
-            color: isRecording ? Colors.red : null,
+        // Voice Note Toggle (moved to overflow menu on compact phones unless actively recording)
+        if (!isCompact || isRecording)
+          IconButton(
+            icon: Icon(
+              isRecording ? Icons.mic : Icons.mic_none,
+              color: isRecording ? Colors.red : null,
+            ),
+            visualDensity: isCompact ? VisualDensity.compact : null,
+            onPressed: onToggleVoiceRecording,
+            tooltip: 'Sesli Not',
           ),
-          onPressed: onToggleVoiceRecording,
-          tooltip: 'Sesli Not',
-        ),
 
         // AI Assistant Toggle
         IconButton(
@@ -146,35 +152,71 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
                       ? theme.colorScheme.secondary
                       : Colors.deepPurple,
                 ),
+          visualDensity: isCompact ? VisualDensity.compact : null,
           onPressed: isAiLoading ? null : onShowAiMenu,
           tooltip: 'Yapay Zeka Asistanı',
         ),
 
-        // Save Button (Clean and prominent)
+        // Save Button (Clean and prominent; icon-only pill on compact mobile screens)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6.0),
-          child: ElevatedButton.icon(
-            onPressed: isLoading ? null : onSaveNote,
-            icon: isAutoSaving
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+          padding: EdgeInsets.symmetric(horizontal: isCompact ? 2.0 : 6.0),
+          child: isCompact
+              ? Tooltip(
+                  message: isDirty ? 'Kaydet (Değişiklik var)' : 'Kaydet',
+                  child: FilledButton(
+                    onPressed: isLoading ? null : onSaveNote,
+                    style: FilledButton.styleFrom(
+                      elevation: 0,
+                      backgroundColor: theme.primaryColor,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(0, 36),
                     ),
-                  )
-                : const Icon(Icons.check_rounded, size: 18),
-            label: Text(isDirty ? 'Kaydet*' : 'Kaydet'),
-            style: ElevatedButton.styleFrom(
-              elevation: 0,
-              backgroundColor: theme.primaryColor,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              minimumSize: const Size(0, 36),
-            ),
-          ),
+                    child: isAutoSaving
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded, size: 18),
+                  ),
+                )
+              : ElevatedButton.icon(
+                  onPressed: isLoading ? null : onSaveNote,
+                  icon: isAutoSaving
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check_rounded, size: 18),
+                  label: Text(isDirty ? 'Kaydet*' : 'Kaydet'),
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: theme.primaryColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 36),
+                  ),
+                ),
         ),
 
         // Overflow Options Menu
@@ -184,6 +226,12 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: 'Daha Fazla Seçenek',
           onSelected: (value) {
             switch (value) {
+              case 'encrypt':
+                onToggleEncryption();
+                break;
+              case 'voice':
+                onToggleVoiceRecording();
+                break;
               case 'color':
                 onSelectColor();
                 break;
@@ -217,6 +265,28 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
             }
           },
           itemBuilder: (context) => [
+            if (isCompact && !isEncrypted)
+              const PopupMenuItem(
+                value: 'encrypt',
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline, size: 20),
+                    SizedBox(width: 12),
+                    Text('Notu Şifrele'),
+                  ],
+                ),
+              ),
+            if (isCompact && !isRecording)
+              const PopupMenuItem(
+                value: 'voice',
+                child: Row(
+                  children: [
+                    Icon(Icons.mic_none, size: 20),
+                    SizedBox(width: 12),
+                    Text('Sesli Not'),
+                  ],
+                ),
+              ),
             PopupMenuItem(
               value: 'tags',
               child: Row(

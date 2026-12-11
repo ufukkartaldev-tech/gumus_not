@@ -41,13 +41,17 @@ class TagCloudWidget extends StatelessWidget {
                     color: Theme.of(context).primaryColor,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Etiket Bulutu',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Text(
+                      'Etiket Bulutu',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Text(
                     '${sortedTags.length} etiket',
                     style: TextStyle(

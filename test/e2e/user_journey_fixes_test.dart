@@ -15,6 +15,7 @@ import 'package:connected_notebook/features/notes/presentation/tag_management_sc
 import 'package:connected_notebook/features/notes/providers/note_editor_provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/services/advanced_search_service.dart';
+import 'package:connected_notebook/features/notes/widgets/markdown_editor.dart';
 import 'package:connected_notebook/features/search/presentation/advanced_search_screen.dart';
 import 'package:connected_notebook/features/search/services/search_service.dart';
 import 'package:connected_notebook/features/tools/widgets/command_palette.dart';
@@ -431,6 +432,79 @@ Satır içi `#proje` ve https://example.com/#proje korunmalı.
         );
         await tester.pump(const Duration(milliseconds: 500));
 
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Mobile (360x780): NoteListScreen grid, TagCloud, empty state, and MarkdownEditor render without overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetViewInsets();
+        });
+
+        final repo = MockNoteRepository();
+        final provider = NoteProvider(
+          repository: repo,
+          searchService: AdvancedSearchService(repo),
+        );
+        await provider.loadNotes();
+
+        // 1. Empty state with keyboard open
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            noteProvider: provider,
+            child: const NoteListScreen(),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.takeException(), isNull);
+        tester.view.resetViewInsets();
+
+        // 2. Populated 2-column grid + TagCloud
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final note = Note(
+          id: 1,
+          title: 'İstanbul Gezi Planı',
+          content: 'Boğaz turu detayları #proje #gezi',
+          createdAt: now,
+          updatedAt: now,
+          tags: ['sabit', 'proje'],
+        );
+        await provider.addNote(note);
+        await provider.addNote(Note(
+          title: 'İkinci Not',
+          content: 'İçerik #iş',
+          createdAt: now + 1000,
+          updatedAt: now + 1000,
+        ));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.takeException(), isNull);
+
+        // 3. MarkdownEditor AppBar in dirty state
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            noteProvider: provider,
+            child: Scaffold(
+              body: MarkdownEditor(
+                note: note,
+                onSave: (_) {},
+                onCancel: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextField).last,
+          'Boğaz turu detayları #proje ekleme',
+        );
+        await tester.pump(const Duration(milliseconds: 200));
         expect(tester.takeException(), isNull);
       },
     );
