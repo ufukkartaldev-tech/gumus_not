@@ -46,9 +46,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return DateFormat('dd.MM.yyyy').format(date);
   }
 
-  /// Returns all notes created OR updated on the given day
+  /// Returns all non-archived notes created OR updated on the given day
   List<Note> _getNotesForDay(DateTime date, List<Note> allNotes) {
     return allNotes.where((note) {
+      if (note.tags.contains('arsiv')) return false;
       final created = DateTime.fromMillisecondsSinceEpoch(note.createdAt);
       final updated = DateTime.fromMillisecondsSinceEpoch(note.updatedAt);
       return isSameDay(created, date) || isSameDay(updated, date);
@@ -66,11 +67,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (notes.isEmpty) {
       // No notes → ask to create new
       _showEmptyDaySheet(selectedDay);
-    } else if (notes.length == 1) {
-      // Only one note → go directly
-      Navigator.of(context).pushNamed('/note-editor', arguments: notes.first);
     } else {
-      // Multiple notes → show list
+      // Show day notes sheet (lets user open existing note or create a new one)
       _showDayNotesSheet(selectedDay, notes);
     }
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:connected_notebook/features/backup/presentation/backup_screen.dart';
@@ -190,8 +191,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _buildDeveloperSection(),
           const SizedBox(height: 24),
           _buildThemeSection(),
-          const SizedBox(height: 24),
-          _buildWidgetSection(),
+          if (!kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.iOS)) ...[
+            const SizedBox(height: 24),
+            _buildWidgetSection(),
+          ],
           const SizedBox(height: 24),
           _buildLegalSection(),
           const SizedBox(height: 24),

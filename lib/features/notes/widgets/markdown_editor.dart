@@ -40,6 +40,7 @@ class MarkdownEditor extends StatefulWidget {
   final Note? note;
   final Function(Note) onSave;
   final Function()? onCancel;
+  final ValueChanged<Note>? onSelectNote;
 
   /// Overrides the crash-draft store; tests use it to inject a vault key.
   @visibleForTesting
@@ -50,6 +51,7 @@ class MarkdownEditor extends StatefulWidget {
     this.note,
     required this.onSave,
     this.onCancel,
+    this.onSelectNote,
     this.emergencyDraftStore,
   });
 
@@ -1226,10 +1228,14 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                                     isLocked: _isEncrypted && !_isUnlocked,
                                     onUnlockVault: _unlockVault,
                                     onSelectBacklinkNote: (note) {
-                                      Navigator.of(context).pushNamed(
-                                        '/note-editor',
-                                        arguments: note,
-                                      );
+                                      if (widget.onSelectNote != null) {
+                                        widget.onSelectNote!(note);
+                                      } else {
+                                        Navigator.of(context).pushNamed(
+                                          '/note-editor',
+                                          arguments: note,
+                                        );
+                                      }
                                     },
                                     onShowEmojiPicker: _showEmojiPicker,
                                     onShowColorPicker: _showColorPicker,
@@ -1270,10 +1276,14 @@ class MarkdownEditorState extends State<MarkdownEditor> {
                                         isLocked: _isEncrypted && !_isUnlocked,
                                         onUnlockVault: _unlockVault,
                                         onSelectBacklinkNote: (note) {
-                                          Navigator.of(context).pushNamed(
-                                            '/note-editor',
-                                            arguments: note,
-                                          );
+                                          if (widget.onSelectNote != null) {
+                                            widget.onSelectNote!(note);
+                                          } else {
+                                            Navigator.of(context).pushNamed(
+                                              '/note-editor',
+                                              arguments: note,
+                                            );
+                                          }
                                         },
                                         onShowEmojiPicker: _showEmojiPicker,
                                         onShowColorPicker: _showColorPicker,

@@ -630,6 +630,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
       return MarkdownEditor(
         key: _desktopEditorKey,
         note: _selectedNote,
+        onSelectNote: _openEditor,
         onSave: (savedNote) {
           if (mounted) {
             setState(() {
@@ -892,9 +893,11 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
         if (notes.isEmpty) {
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
                 if (!isSidebar && activityData.isNotEmpty && _selectedTag.isEmpty && _searchController.text.isEmpty && !_showFavoritesOnly)
                    SizedBox(
                      height: 150,
@@ -925,7 +928,8 @@ class _NoteListScreenState extends State<NoteListScreen> {
                         ? 'İpucu: Esc veya temizle butonu ile tüm notlara dönebilirsiniz'
                         : 'İpucu: Ctrl+N ile yeni not, Ctrl+K ile arama yapabilirsiniz',
                   ),
-              ],
+                ],
+              ),
             ),
           );
         }
@@ -1163,9 +1167,18 @@ class _NoteListScreenState extends State<NoteListScreen> {
     );
   }
 
-  Future<void> _createNote({String? templateContent, String? folderName}) async {
-    // Şablon seçimi yapılmadıysa (ve parametre boşsa) seçim ekranını aç
-    if (templateContent == null) {
+  Future<void> _createNote({
+    String? templateContent,
+    String? folderName,
+    bool showTemplatePicker = false,
+  }) async {
+    final initialWidth = MediaQuery.of(context).size.width;
+    final isDesktop = initialWidth >= 800;
+
+    // On desktop, Ctrl+N / Yeni Not opens a blank note immediately instead of
+    // blocking on the template picker; templates remain accessible from the menu
+    // and empty state.
+    if (templateContent == null && (!isDesktop || showTemplatePicker)) {
       final selectedContent = await Navigator.push<String>(
         context,
         MaterialPageRoute(builder: (context) => const TemplateSelectionScreen()),
@@ -1174,6 +1187,8 @@ class _NoteListScreenState extends State<NoteListScreen> {
       if (selectedContent == null) return; // Kullanıcı geri bastı
       templateContent = selectedContent;
     }
+
+    templateContent ??= '';
 
     if (!mounted) return;
     final width = MediaQuery.of(context).size.width;
@@ -1185,7 +1200,9 @@ class _NoteListScreenState extends State<NoteListScreen> {
       createdAt: DateTime.now().millisecondsSinceEpoch,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
       folderName: folderName ?? (_selectedFolder.isNotEmpty ? _selectedFolder : 'Genel'),
-      tags: _selectedTag.isNotEmpty ? [_selectedTag] : [],
+      tags: _selectedTag.isNotEmpty && _selectedTag != 'arsiv'
+          ? [_selectedTag]
+          : [],
     );
 
     if (width >= 800) {

@@ -37,9 +37,13 @@ class NoteDesktopSidebar extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final noteProvider = Provider.of<NoteProvider>(context);
     final allNotes = noteProvider.notes;
+    final activeNotes =
+        allNotes.where((n) => !n.tags.contains('arsiv')).toList();
+    final archivedNotesCount = allNotes.length - activeNotes.length;
     final pinnedNotesCount =
-        allNotes.where((n) => n.tags.contains('sabit')).length;
-    final tagFreq = noteProvider.getTagFrequency();
+        activeNotes.where((n) => n.tags.contains('sabit')).length;
+    final tagFreq = Map<String, int>.from(noteProvider.getTagFrequency())
+      ..remove('arsiv');
     final folderList = noteProvider.folders;
 
     final sidebarWidth = isCollapsed ? 64.0 : 250.0;
@@ -61,7 +65,7 @@ class NoteDesktopSidebar extends StatelessWidget {
           // Sidebar Header
           Container(
             height: 56,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 4 : 12),
             child: Row(
               mainAxisAlignment: isCollapsed
                   ? MainAxisAlignment.center
@@ -115,12 +119,17 @@ class NoteDesktopSidebar extends StatelessWidget {
           // Navigation items
           Expanded(
             child: isCollapsed
-                ? _buildCollapsedSidebarIcons(context, pinnedNotesCount)
+                ? _buildCollapsedSidebarIcons(
+                    context,
+                    pinnedNotesCount,
+                    archivedNotesCount,
+                  )
                 : _buildExpandedSidebarContent(
                     context,
-                    noteProvider,
-                    allNotes.length,
+                    activeNotes,
+                    activeNotes.length,
                     pinnedNotesCount,
+                    archivedNotesCount,
                     folderList,
                     tagFreq,
                   ),
@@ -136,15 +145,17 @@ class NoteDesktopSidebar extends StatelessWidget {
 
   Widget _buildExpandedSidebarContent(
     BuildContext context,
-    NoteProvider noteProvider,
+    List<Note> activeNotes,
     int totalNotesCount,
     int pinnedNotesCount,
+    int archivedNotesCount,
     List<String> folderList,
     Map<String, int> tagFreq,
   ) {
     final theme = Theme.of(context);
     final isAllSelected =
         !showFavoritesOnly && selectedFolder.isEmpty && selectedTag.isEmpty;
+    final isArchiveSelected = !showFavoritesOnly && selectedTag == 'arsiv';
 
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
@@ -168,6 +179,16 @@ class NoteDesktopSidebar extends StatelessWidget {
           isSelected: showFavoritesOnly,
           iconColor: Colors.amber,
           onTap: onSelectFavorites,
+        ),
+        _buildSidebarItem(
+          context,
+          icon: Icons.archive_outlined,
+          selectedIcon: Icons.archive_rounded,
+          title: 'Arşiv',
+          count: archivedNotesCount,
+          isSelected: isArchiveSelected,
+          iconColor: Colors.blueGrey,
+          onTap: () => onSelectTag('arsiv'),
         ),
 
         const SizedBox(height: 16),
@@ -214,7 +235,8 @@ class NoteDesktopSidebar extends StatelessWidget {
           )
         else
           ...folderList.map((folder) {
-            final count = noteProvider.getNoteCountInFolder(folder);
+            final count =
+                activeNotes.where((n) => n.folderName == folder).length;
             final isSelected = !showFavoritesOnly && selectedFolder == folder;
             final item = _buildSidebarItem(
               context,
@@ -280,10 +302,15 @@ class NoteDesktopSidebar extends StatelessWidget {
     );
   }
 
-  Widget _buildCollapsedSidebarIcons(BuildContext context, int pinnedCount) {
+  Widget _buildCollapsedSidebarIcons(
+    BuildContext context,
+    int pinnedCount,
+    int archivedCount,
+  ) {
     final theme = Theme.of(context);
     final isAllSelected =
         !showFavoritesOnly && selectedFolder.isEmpty && selectedTag.isEmpty;
+    final isArchiveSelected = !showFavoritesOnly && selectedTag == 'arsiv';
 
     return SingleChildScrollView(
       child: Column(
@@ -308,6 +335,16 @@ class NoteDesktopSidebar extends StatelessWidget {
             ),
             tooltip: 'Favoriler & Sabitler ($pinnedCount)',
             onPressed: onSelectFavorites,
+          ),
+          IconButton(
+            icon: Icon(
+              Icons.archive_outlined,
+              color: isArchiveSelected
+                  ? theme.primaryColor
+                  : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+            tooltip: 'Arşiv ($archivedCount)',
+            onPressed: () => onSelectTag('arsiv'),
           ),
           const Divider(indent: 12, endIndent: 12),
           IconButton(

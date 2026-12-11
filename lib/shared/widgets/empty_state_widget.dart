@@ -229,12 +229,15 @@ class _EmptyStateWidgetState extends State<EmptyStateWidget>
                             color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            widget.shortcutHint ?? 'İpucu: Ctrl+N ile anında yeni not oluşturun',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                              fontWeight: FontWeight.w500,
+                          Flexible(
+                            child: Text(
+                              widget.shortcutHint ?? 'İpucu: Ctrl+N ile anında yeni not oluşturun',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                fontWeight: FontWeight.w500,
+                              ),
+                              textAlign: TextAlign.center,
                             ),
                           ),
                         ],

@@ -97,4 +97,49 @@ void main() {
     expect(find.text('🔒 Şifreli not'), findsOneWidget);
     expect(find.textContaining('secretciphertextpayload'), findsNothing);
   });
+
+  testWidgets('CalendarScreen opens day sheet when a day has 1 note and excludes archived notes',
+      (tester) async {
+    final now = DateTime.now();
+    final targetDay = DateTime(now.year, now.month, 15, 10, 0);
+    final ts = targetDay.millisecondsSinceEpoch;
+    final notes = [
+      Note(
+        id: 1,
+        title: 'Tek Günlük Not',
+        content: 'Bugünün özeti',
+        createdAt: ts,
+        updatedAt: ts,
+      ),
+      Note(
+        id: 2,
+        title: 'Arşivlenmiş Günlük',
+        content: 'Görünmemeli',
+        createdAt: ts,
+        updatedAt: ts,
+        tags: ['arsiv'],
+      ),
+    ];
+
+    final provider = NoteProvider(
+      repository: _CalendarTestRepo(notes),
+      searchService: _CalendarTestSearch(),
+    );
+    await provider.loadNotes();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<NoteProvider>.value(
+        value: provider,
+        child: const MaterialApp(home: CalendarScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('15').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tek Günlük Not'), findsOneWidget);
+    expect(find.text('Yeni Not'), findsOneWidget);
+    expect(find.text('Arşivlenmiş Günlük'), findsNothing);
+  });
 }

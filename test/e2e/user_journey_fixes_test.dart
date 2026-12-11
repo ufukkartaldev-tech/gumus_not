@@ -348,5 +348,91 @@ Satır içi `#proje` ve https://example.com/#proje korunmalı.
         expect(daily.emojiIcon, '📅');
       },
     );
+
+    testWidgets(
+      'Desktop sidebar excludes archived notes from Tüm Notlar, exposes Arşiv, and Yeni Not opens editor directly',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final repo = MockNoteRepository();
+        final now = DateTime.now().millisecondsSinceEpoch;
+        await repo.addNote(Note(
+          title: 'Aktif Çalışma Notu',
+          content: 'İçerik',
+          createdAt: now,
+          updatedAt: now,
+        ));
+        await repo.addNote(Note(
+          title: 'Eski Arşiv Notu',
+          content: 'Arşivlenmiş',
+          createdAt: now + 1000,
+          updatedAt: now + 1000,
+          tags: ['arsiv'],
+        ));
+
+        final provider = NoteProvider(
+          repository: repo,
+          searchService: AdvancedSearchService(repo),
+        );
+        await provider.loadNotes();
+
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            noteProvider: provider,
+            child: const NoteListScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Aktif Çalışma Notu'), findsOneWidget);
+        expect(find.text('Eski Arşiv Notu'), findsNothing);
+
+        // Dedicated Archive entry in desktop sidebar
+        expect(find.text('Arşiv'), findsOneWidget);
+        await tester.tap(find.text('Arşiv'));
+        await tester.pumpAndSettle();
+        expect(find.text('Eski Arşiv Notu'), findsOneWidget);
+
+        // Return to Tüm Notlar
+        await tester.tap(find.text('Tüm Notlar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Aktif Çalışma Notu'), findsOneWidget);
+
+        // Desktop "Yeni Not" opens inline editor immediately (no TemplateSelectionScreen)
+        await tester.tap(find.text('Yeni Not').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Şablon Seç'), findsNothing);
+        expect(find.byType(TextField), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'Desktop empty state renders without horizontal or vertical overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(1000, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final repo = MockNoteRepository();
+        final provider = NoteProvider(
+          repository: repo,
+          searchService: AdvancedSearchService(repo),
+        );
+        await provider.loadNotes();
+
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            noteProvider: provider,
+            child: const NoteListScreen(),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
