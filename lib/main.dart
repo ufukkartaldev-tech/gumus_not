@@ -135,8 +135,10 @@ class _ConnectedNotebookAppState extends State<ConnectedNotebookApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Only lock when actually backgrounded/hidden — NOT on transient `inactive`
+    // (which fires on Windows alt-tab, FilePicker dialogs, and biometric prompts).
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
+        state == AppLifecycleState.hidden) {
       _handleAppBackgrounded();
     }
   }
@@ -158,8 +160,10 @@ class _ConnectedNotebookAppState extends State<ConnectedNotebookApp>
       if (route != '/lock' &&
           route != '/splash' &&
           route != '/terms-acceptance') {
-        navigatorKey.currentState
-            ?.pushNamedAndRemoveUntil('/lock', (route) => false);
+        navigatorKey.currentState?.pushNamed(
+          '/lock',
+          arguments: const {'popOnUnlock': true},
+        );
       }
     }
   }

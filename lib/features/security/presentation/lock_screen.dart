@@ -65,6 +65,17 @@ class _LockScreenState extends State<LockScreen> {
     }
   }
 
+  void _completeUnlock() {
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final popOnUnlock = args is Map && args['popOnUnlock'] == true;
+    final navigator = Navigator.of(context);
+    if (popOnUnlock && navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacementNamed('/');
+    }
+  }
+
   Future<void> _checkBiometricAuth() async {
     if (_isAuthenticating) return;
 
@@ -78,7 +89,7 @@ class _LockScreenState extends State<LockScreen> {
     if (!mounted) return;
     if (authenticated) {
       BiometricService.setSessionUnlocked(true);
-      Navigator.of(context).pushReplacementNamed('/');
+      _completeUnlock();
     } else {
       setState(() {
         _isAuthenticating = false;
@@ -112,7 +123,7 @@ class _LockScreenState extends State<LockScreen> {
         // App Lock doğrulaması başarılı; kasa DEK'i oturuma açılmadan fail-closed şekilde ana ekrana geçilir
         BiometricService.setSessionUnlocked(true);
         _passwordController.clear();
-        Navigator.of(context).pushReplacementNamed('/');
+        _completeUnlock();
       } else {
         setState(() {
           _isAuthenticating = false;
