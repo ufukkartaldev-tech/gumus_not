@@ -745,11 +745,10 @@ class _NoteListScreenState extends State<NoteListScreen> {
             });
           },
         ),
-        if (!isSplitView) // Only mobile shows graph button in app bar
-          IconButton(
-            icon: const Icon(Icons.bubble_chart_rounded),
-            onPressed: () => Navigator.of(context).pushNamed('/graph'),
-            tooltip: 'Graf Görünümü',
+        if (!isSplitView)
+          NoteSortPopupButton(
+            currentOption: _sortOption,
+            onSelected: (option) => setState(() => _sortOption = option),
           ),
         if (!isSplitView)
           IconButton(

@@ -11,7 +11,9 @@ import 'package:connected_notebook/features/graph/interaction/graph_interaction_
 import 'package:connected_notebook/features/graph/constants/graph_constants.dart';
 
 class GraphViewScreen extends StatefulWidget {
-  const GraphViewScreen({super.key});
+  final bool isActive;
+
+  const GraphViewScreen({super.key, this.isActive = true});
 
   @override
   State<GraphViewScreen> createState() => _GraphViewScreenState();
@@ -80,6 +82,18 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
     final nextSig = _computeNotesSignature(_noteProvider!.notes);
     if (nextSig == _lastNotesSignature) return;
     _rebuildGraphForQuery(_searchQuery);
+  }
+
+  @override
+  void didUpdateWidget(covariant GraphViewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive) {
+      if (!widget.isActive) {
+        _physicsTimer?.cancel();
+      } else if (_isPhysicsActive && _isInitialized) {
+        _startPhysicsLoop();
+      }
+    }
   }
 
   @override
@@ -218,7 +232,7 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   }
 
   void _startPhysicsLoop() {
-    if (!_isPhysicsActive) return;
+    if (!_isPhysicsActive || !widget.isActive) return;
     _physicsTimer?.cancel();
 
     _physicsTimer = Timer.periodic(
@@ -228,7 +242,11 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   }
 
   Future<void> _updatePhysics() async {
-    if (!_isPhysicsActive || !_isInitialized || _isFrameInFlight || !mounted) {
+    if (!_isPhysicsActive ||
+        !widget.isActive ||
+        !_isInitialized ||
+        _isFrameInFlight ||
+        !mounted) {
       return;
     }
 

@@ -986,9 +986,11 @@ class MarkdownEditorState extends State<MarkdownEditor> {
       return;
     }
 
-    // Prefer the persisted note title so unsaved title edits still resolve the
-    // on-disk Markdown filename tracked by Git.
-    final persistedTitle = widget.note?.title.trim();
+    // Prefer the latest persisted title (_lastSavedTitle) so auto-saved renames
+    // resolve the current on-disk Markdown filename tracked by Git.
+    final persistedTitle = _lastSavedTitle.isNotEmpty
+        ? _lastSavedTitle
+        : widget.note?.title.trim();
     final title = (persistedTitle != null && persistedTitle.isNotEmpty)
         ? persistedTitle
         : (_titleController.text.trim().isNotEmpty

@@ -9,13 +9,16 @@ import 'package:connected_notebook/core/utils/markdown_cleaner.dart';
 import 'package:connected_notebook/core/utils/shortcut_manager.dart';
 import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
+import 'package:connected_notebook/features/graph/presentation/graph_view_screen.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
+import 'package:connected_notebook/features/notes/presentation/main_screen.dart';
 import 'package:connected_notebook/features/notes/presentation/note_list_screen.dart';
 import 'package:connected_notebook/features/notes/presentation/tag_management_screen.dart';
 import 'package:connected_notebook/features/notes/providers/note_editor_provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/services/advanced_search_service.dart';
 import 'package:connected_notebook/features/notes/widgets/markdown_editor.dart';
+import 'package:connected_notebook/features/notes/widgets/note_list_controls.dart';
 import 'package:connected_notebook/features/search/presentation/advanced_search_screen.dart';
 import 'package:connected_notebook/features/search/services/search_service.dart';
 import 'package:connected_notebook/features/tools/widgets/command_palette.dart';
@@ -610,6 +613,49 @@ Satır içi `#proje` ve https://example.com/#proje korunmalı.
               .first,
         );
         expect(find.text('Normal Not'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MainScreen lazy-mounts GraphViewScreen and exposes Sort instead of duplicate Graph in mobile AppBar',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final repo = MockNoteRepository();
+        final now = DateTime.now().millisecondsSinceEpoch;
+        await repo.addNote(Note(
+          title: 'İlk Not',
+          content: 'İçerik',
+          createdAt: now,
+          updatedAt: now,
+        ));
+        final provider = NoteProvider(
+          repository: repo,
+          searchService: AdvancedSearchService(repo),
+        );
+        await provider.loadNotes();
+
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            noteProvider: provider,
+            child: const MainScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // GraphViewScreen must NOT be mounted before user taps Zihin tab
+        expect(find.byType(GraphViewScreen), findsNothing);
+        // Redundant Graph button removed from mobile AppBar; Sort button present
+        expect(find.byTooltip('Graf Görünümü'), findsNothing);
+        expect(find.byType(NoteSortPopupButton), findsOneWidget);
+
+        // Switching to Zihin mounts GraphViewScreen lazily
+        await tester.tap(find.text('Zihin'));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(GraphViewScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   });

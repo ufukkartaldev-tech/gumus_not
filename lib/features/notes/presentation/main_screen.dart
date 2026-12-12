@@ -16,13 +16,10 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
+  bool _hasVisitedGraph = false;
+  final GlobalKey _noteListKey = GlobalKey();
   final SharingService _sharingService = SharingService();
   final WidgetService _widgetService = WidgetService();
-
-  final List<Widget> _screens = [
-    const NoteListScreen(),
-    const GraphViewScreen(),
-  ];
 
   @override
   void initState() {
@@ -52,16 +49,26 @@ class _MainScreenState extends State<MainScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final isDesktop = MediaQuery.of(context).size.width >= 800;
 
+    final noteList = NoteListScreen(key: _noteListKey);
+
     if (isDesktop) {
       // Masaüstünde alt bar tamamen kaldırılır; 3 panelli çalışma alanı ve
       // Ctrl+K komut paleti doğrudan NoteListScreen tarafından yönetilir.
-      return const Scaffold(
-        body: NoteListScreen(),
+      return Scaffold(
+        body: noteList,
       );
     }
 
     final content = Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: _screens),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          noteList,
+          _hasVisitedGraph
+              ? GraphViewScreen(isActive: _selectedIndex == 1)
+              : const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: SafeArea(
         child: Container(
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -113,7 +120,10 @@ class _MainScreenState extends State<MainScreen> {
 
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _selectedIndex = index),
+        onTap: () => setState(() {
+          _selectedIndex = index;
+          if (index == 1) _hasVisitedGraph = true;
+        }),
         borderRadius: BorderRadius.circular(20),
         highlightColor: Colors.transparent,
         splashColor: theme.primaryColor.withValues(alpha: 0.08),
