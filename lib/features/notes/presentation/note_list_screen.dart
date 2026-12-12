@@ -847,6 +847,9 @@ class _NoteListScreenState extends State<NoteListScreen> {
   }
 
   Widget _buildSearchAndFilter() {
+    final hasActiveViewFilter =
+        _showFavoritesOnly || _selectedFolder.isNotEmpty || _selectedTag == 'arsiv';
+
     return Column(
       children: [
         CustomSearchBar(
@@ -854,6 +857,37 @@ class _NoteListScreenState extends State<NoteListScreen> {
           onChanged: _onSearchChanged,
           controller: _searchController,
         ),
+        if (hasActiveViewFilter)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  if (_showFavoritesOnly)
+                    InputChip(
+                      avatar: const Icon(Icons.push_pin, size: 16, color: Colors.amber),
+                      label: const Text('Sabitlenen Notlar'),
+                      onDeleted: () => setState(() => _showFavoritesOnly = false),
+                    ),
+                  if (_selectedFolder.isNotEmpty)
+                    InputChip(
+                      avatar: const Icon(Icons.folder_outlined, size: 16),
+                      label: Text('Klasör: $_selectedFolder'),
+                      onDeleted: () => setState(() => _selectedFolder = ''),
+                    ),
+                  if (_selectedTag == 'arsiv')
+                    InputChip(
+                      avatar: const Icon(Icons.archive_outlined, size: 16),
+                      label: const Text('Arşiv'),
+                      onDeleted: () => setState(() => _selectedTag = ''),
+                    ),
+                ],
+              ),
+            ),
+          ),
         _buildTagFilter(),
       ],
     );
@@ -1458,6 +1492,13 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
   Widget _buildDrawer() {
     return NoteNavigationDrawer(
+      onSelectAllNotes: () {
+        setState(() {
+          _showFavoritesOnly = false;
+          _selectedFolder = '';
+          _selectedTag = '';
+        });
+      },
       onSelectFavorites: () {
         setState(() {
           _showFavoritesOnly = true;
@@ -1480,9 +1521,11 @@ class _NoteListScreenState extends State<NoteListScreen> {
       onSelectTag: (tag) {
         setState(() {
           _selectedTag = tag;
+          _selectedFolder = '';
           _showFavoritesOnly = false;
         });
       },
+      onCreateFolder: _showCreateFolderDialog,
     );
   }
 

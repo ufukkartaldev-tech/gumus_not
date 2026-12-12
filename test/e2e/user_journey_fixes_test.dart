@@ -508,5 +508,109 @@ Satır içi `#proje` ve https://example.com/#proje korunmalı.
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'Mobile Drawer counts Turkish words accurately and lets user exit Favorites/Archive filters',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final repo = MockNoteRepository();
+        final now = DateTime.now().millisecondsSinceEpoch;
+        await repo.addNote(Note(
+          title: 'Normal Not',
+          content: 'GümüşNot Türkçe kelime',
+          createdAt: now,
+          updatedAt: now,
+        ));
+        await repo.addNote(Note(
+          title: 'Sabit Not',
+          content: 'Önemli',
+          createdAt: now + 1000,
+          updatedAt: now + 1000,
+          tags: ['sabit'],
+        ));
+        await repo.addNote(Note(
+          title: 'Arşiv Notu',
+          content: 'Arşivlenmiş içerik',
+          createdAt: now + 2000,
+          updatedAt: now + 2000,
+          tags: ['arsiv'],
+        ));
+
+        final provider = NoteProvider(
+          repository: repo,
+          searchService: AdvancedSearchService(repo),
+        );
+        await provider.loadNotes();
+
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            noteProvider: provider,
+            child: const NoteListScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Open drawer and check Unicode Turkish word count (3 + 1 = 4 words across 2 active notes)
+        await tester.tap(find.byTooltip('Open navigation menu'));
+        await tester.pumpAndSettle();
+        expect(find.text('2 not • 4 kelime'), findsOneWidget);
+        expect(find.text('Tüm Notlar'), findsOneWidget);
+        expect(find.text('Arşiv'), findsOneWidget);
+
+        // Filter by Favorites
+        await tester.tap(find.text('Sabitlenen Notlar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Sabit Not'), findsOneWidget);
+        expect(find.text('Normal Not'), findsNothing);
+
+        // Dismiss via active filter chip (no longer trapped!)
+        await tester.tap(
+          find.descendant(
+            of: find.byType(InputChip),
+            matching: find.byIcon(Icons.clear),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(InputChip), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('Normal Not'),
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(find.text('Normal Not'), findsOneWidget);
+
+        // Open drawer -> Arşiv -> verify archived note -> return via Tüm Notlar
+        await tester.tap(find.byTooltip('Open navigation menu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Arşiv'));
+        await tester.pumpAndSettle();
+        expect(find.text('Arşiv Notu'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Open navigation menu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tüm Notlar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Arşiv Notu'), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('Normal Not'),
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(find.text('Normal Not'), findsOneWidget);
+      },
+    );
   });
 }

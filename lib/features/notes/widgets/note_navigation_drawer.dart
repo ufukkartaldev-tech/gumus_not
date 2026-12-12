@@ -6,24 +6,30 @@ import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/settings/presentation/settings_screen.dart';
 
 class NoteNavigationDrawer extends StatelessWidget {
+  final VoidCallback? onSelectAllNotes;
   final VoidCallback onSelectFavorites;
   final VoidCallback onOpenDailyNote;
   final VoidCallback onOpenRandomNote;
   final ValueChanged<String> onSelectFolder;
   final ValueChanged<String> onSelectTag;
+  final VoidCallback? onCreateFolder;
 
   const NoteNavigationDrawer({
     super.key,
+    this.onSelectAllNotes,
     required this.onSelectFavorites,
     required this.onOpenDailyNote,
     required this.onOpenRandomNote,
     required this.onSelectFolder,
     required this.onSelectTag,
+    this.onCreateFolder,
   });
 
   int _countWords(List<Note> notes) {
     int count = 0;
-    final wordRegex = RegExp(r'\w+');
+    // Unicode-aware word matcher so Turkish letters (ç, ğ, ı, İ, ö, ş, ü) do
+    // not split single words into multiple tokens.
+    final wordRegex = RegExp(r'[\p{L}\p{N}_]+', unicode: true);
     for (final note in notes) {
       if (note.isEncrypted) continue;
       count += wordRegex.allMatches(note.content).length;
@@ -34,7 +40,10 @@ class NoteNavigationDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final noteProvider = Provider.of<NoteProvider>(context);
-    final notes = noteProvider.notes;
+    final allNotes = noteProvider.notes;
+    final activeNotes =
+        allNotes.where((n) => !n.tags.contains('arsiv')).toList();
+    final archivedCount = allNotes.length - activeNotes.length;
     final primary = Theme.of(context).primaryColor;
 
     return Drawer(
@@ -60,7 +69,7 @@ class NoteNavigationDrawer extends StatelessWidget {
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             accountEmail: Text(
-              '${notes.length} not • ${_countWords(notes)} kelime',
+              '${activeNotes.length} not • ${_countWords(activeNotes)} kelime',
               style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
             ),
             currentAccountPicture: CircleAvatar(
@@ -80,11 +89,43 @@ class NoteNavigationDrawer extends StatelessWidget {
               padding: EdgeInsets.zero,
               children: [
                 ListTile(
+                  leading: const Icon(Icons.article_outlined),
+                  title: const Text('Tüm Notlar'),
+                  trailing: Text(
+                    activeNotes.length.toString(),
+                    style: TextStyle(
+                      color: Theme.of(context).disabledColor,
+                      fontSize: 12,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    onSelectAllNotes?.call();
+                  },
+                ),
+                ListTile(
                   leading: const Icon(Icons.push_pin_outlined, color: Colors.amber),
                   title: const Text('Sabitlenen Notlar'),
                   onTap: () {
                     Navigator.pop(context);
                     onSelectFavorites();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.archive_outlined, color: Colors.blueGrey),
+                  title: const Text('Arşiv'),
+                  trailing: archivedCount > 0
+                      ? Text(
+                          archivedCount.toString(),
+                          style: TextStyle(
+                            color: Theme.of(context).disabledColor,
+                            fontSize: 12,
+                          ),
+                        )
+                      : null,
+                  onTap: () {
+                    Navigator.pop(context);
+                    onSelectTag('arsiv');
                   },
                 ),
                 ListTile(
@@ -162,7 +203,7 @@ class NoteNavigationDrawer extends StatelessWidget {
     BuildContext context,
     NoteProvider noteProvider,
   ) {
-    final tags = noteProvider.tagFrequency.keys;
+    final tags = noteProvider.tagFrequency.keys.where((t) => t != 'arsiv');
 
     if (tags.isEmpty) {
       return [
@@ -193,35 +234,68 @@ class NoteNavigationDrawer extends StatelessWidget {
     NoteProvider noteProvider,
   ) {
     final folderList = noteProvider.folders;
+    final activeNotes =
+        noteProvider.notes.where((n) => !n.tags.contains('arsiv')).toList();
 
+    final items = <Widget>[];
     if (folderList.isEmpty) {
-      return [
+      items.add(
         const ListTile(
           title: Text('Klasör bulunamadı', style: TextStyle(color: Colors.grey)),
           contentPadding: EdgeInsets.only(left: 32),
         ),
-      ];
+      );
+    } else {
+      items.addAll(
+        folderList.map((folder) {
+          final count =
+              activeNotes.where((n) => n.folderName == folder).length;
+          return ListTile(
+            leading: const Icon(Icons.folder_outlined, size: 18),
+            title: Text(folder),
+            trailing: Text(
+              count.toString(),
+              style: TextStyle(
+                color: Theme.of(context).disabledColor,
+                fontSize: 12,
+              ),
+            ),
+            onTap: () {
+              Navigator.pop(context);
+              onSelectFolder(folder);
+            },
+            contentPadding: const EdgeInsets.only(left: 32, right: 32),
+            dense: true,
+          );
+        }),
+      );
     }
 
-    return folderList.map((folder) {
-      final count = noteProvider.getNoteCountInFolder(folder);
-      return ListTile(
-        leading: const Icon(Icons.folder_outlined, size: 18),
-        title: Text(folder),
-        trailing: Text(
-          count.toString(),
-          style: TextStyle(
-            color: Theme.of(context).disabledColor,
-            fontSize: 12,
+    if (onCreateFolder != null) {
+      items.add(
+        ListTile(
+          leading: Icon(
+            Icons.create_new_folder_outlined,
+            size: 18,
+            color: Theme.of(context).primaryColor,
           ),
+          title: Text(
+            'Yeni Klasör',
+            style: TextStyle(
+              color: Theme.of(context).primaryColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          onTap: () {
+            Navigator.pop(context);
+            onCreateFolder!();
+          },
+          contentPadding: const EdgeInsets.only(left: 32, right: 16),
+          dense: true,
         ),
-        onTap: () {
-          Navigator.pop(context);
-          onSelectFolder(folder);
-        },
-        contentPadding: const EdgeInsets.only(left: 32, right: 32),
-        dense: true,
       );
-    }).toList();
+    }
+
+    return items;
   }
 }
