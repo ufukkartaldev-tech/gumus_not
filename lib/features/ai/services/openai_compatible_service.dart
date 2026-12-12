@@ -35,6 +35,13 @@ class OpenAiCompatibleService implements IAiService {
         _client = client ?? http.Client(),
         _ownsClient = client == null;
 
+  bool _isLoopbackHost(String host) {
+    final normalized = host.toLowerCase();
+    return normalized == 'localhost' ||
+        normalized == '127.0.0.1' ||
+        normalized == '::1';
+  }
+
   /// Validates that the configured endpoint never transmits the Bearer API key
   /// over unencrypted HTTP to a non-loopback remote host.
   Uri _buildValidatedEndpoint() {
@@ -46,9 +53,7 @@ class OpenAiCompatibleService implements IAiService {
     }
 
     final scheme = uri.scheme.toLowerCase();
-    final host = uri.host.toLowerCase();
-    final isLoopback =
-        host == 'localhost' || host == '127.0.0.1' || host == '::1';
+    final isLoopback = _isLoopbackHost(uri.host);
 
     if (scheme != 'https' && !(scheme == 'http' && isLoopback)) {
       throw const AiException(
@@ -99,11 +104,10 @@ class OpenAiCompatibleService implements IAiService {
   }
 
   Future<String> _makeRequest(String prompt, {int? maxTokens}) async {
-    if (_apiKey.isEmpty) {
+    final url = _buildValidatedEndpoint();
+    if (_apiKey.isEmpty && !_isLoopbackHost(url.host)) {
       throw AiException.missingApiKey();
     }
-
-    final url = _buildValidatedEndpoint();
 
     try {
       final response = await _client
@@ -111,7 +115,7 @@ class OpenAiCompatibleService implements IAiService {
             url,
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': 'Bearer $_apiKey',
+              if (_apiKey.isNotEmpty) 'Authorization': 'Bearer $_apiKey',
             },
             body: jsonEncode({
               'model': _modelName,
@@ -154,16 +158,16 @@ class OpenAiCompatibleService implements IAiService {
   /// `/chat/completions` endpoint, falling back gracefully to standard JSON
   /// parsing if the server returns a non-streamed 200 payload.
   Stream<String> _makeStreamRequest(String prompt, {int? maxTokens}) async* {
-    if (_apiKey.isEmpty) {
+    final url = _buildValidatedEndpoint();
+    if (_apiKey.isEmpty && !_isLoopbackHost(url.host)) {
       throw AiException.missingApiKey();
     }
 
-    final url = _buildValidatedEndpoint();
     final request = http.Request('POST', url);
     request.headers.addAll({
       'Content-Type': 'application/json',
       'Accept': 'text/event-stream',
-      'Authorization': 'Bearer $_apiKey',
+      if (_apiKey.isNotEmpty) 'Authorization': 'Bearer $_apiKey',
     });
     request.body = jsonEncode({
       'model': _modelName,

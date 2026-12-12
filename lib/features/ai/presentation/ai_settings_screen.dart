@@ -17,6 +17,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   final TextEditingController _baseUrlController = TextEditingController();
   final TextEditingController _modelController = TextEditingController();
   bool _isTesting = false;
+  bool _obscureApiKey = true;
 
   @override
   void initState() {
@@ -50,7 +51,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   }
 
   Future<void> _testConnection() async {
-    final apiKey = _apiKeyController.text.trim();
+    final config = _buildCurrentConfig();
     if (_selectedType == AiProviderType.none) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -61,7 +62,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       return;
     }
 
-    if (apiKey.isEmpty) {
+    if (config.requiresApiKey && (config.apiKey?.isEmpty ?? true)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Lütfen test etmeden önce bir API anahtarı girin.'),
@@ -74,7 +75,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     setState(() => _isTesting = true);
 
     final provider = context.read<AiProvider>();
-    final error = await provider.testConnection(_buildCurrentConfig());
+    final error = await provider.testConnection(config);
 
     if (!mounted) return;
     setState(() => _isTesting = false);
@@ -98,8 +99,8 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   }
 
   void _save() async {
-    final apiKey = _apiKeyController.text.trim();
-    if (_selectedType != AiProviderType.none && apiKey.isEmpty) {
+    final config = _buildCurrentConfig();
+    if (config.requiresApiKey && (config.apiKey?.isEmpty ?? true)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Lütfen seçili servis için geçerli bir API anahtarı girin veya servisi "Kapalı" yapın.'),
@@ -110,7 +111,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     }
 
     final provider = context.read<AiProvider>();
-    await provider.saveConfig(_buildCurrentConfig());
+    await provider.saveConfig(config);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -154,9 +155,18 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                   border: const OutlineInputBorder(),
                   helperText: _selectedType == AiProviderType.gemini
                       ? 'Google AI Studio üzerinden ücretsiz alabilirsiniz.'
-                      : 'OpenAI, DeepSeek veya diğer servislerin API anahtarı',
+                      : 'OpenAI/DeepSeek anahtarı (Ollama/LM Studio gibi yerel localhost sunucularda boş bırakılabilir)',
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscureApiKey ? Icons.visibility_off : Icons.visibility,
+                    ),
+                    tooltip: _obscureApiKey ? 'Anahtarı Göster' : 'Anahtarı Gizle',
+                    onPressed: () {
+                      setState(() => _obscureApiKey = !_obscureApiKey);
+                    },
+                  ),
                 ),
-                obscureText: true,
+                obscureText: _obscureApiKey,
               ),
               const SizedBox(height: 16),
             ],

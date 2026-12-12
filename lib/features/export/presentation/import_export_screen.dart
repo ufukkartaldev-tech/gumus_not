@@ -28,7 +28,7 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
         elevation: 0,
         foregroundColor: Theme.of(context).textTheme.titleLarge?.color,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

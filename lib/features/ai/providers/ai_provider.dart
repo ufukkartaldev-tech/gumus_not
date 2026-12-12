@@ -61,8 +61,8 @@ class AiProvider extends ChangeNotifier {
   void _initializeService() {
     _activeService?.dispose();
     if (_config.providerType == AiProviderType.none ||
-        _config.apiKey == null ||
-        _config.apiKey!.trim().isEmpty) {
+        (_config.requiresApiKey &&
+            (_config.apiKey == null || _config.apiKey!.trim().isEmpty))) {
       _activeService = null;
       return;
     }
@@ -94,7 +94,8 @@ class AiProvider extends ChangeNotifier {
     if (targetConfig.providerType == AiProviderType.none) {
       return 'Lütfen bir AI sağlayıcısı seçin.';
     }
-    if (targetConfig.apiKey == null || targetConfig.apiKey!.trim().isEmpty) {
+    if (targetConfig.requiresApiKey &&
+        (targetConfig.apiKey == null || targetConfig.apiKey!.trim().isEmpty)) {
       return 'Lütfen bir API anahtarı girin.';
     }
 
