@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/repositories/note_repository.dart';
 import 'package:connected_notebook/features/notes/repositories/markdown_note_repository.dart';
@@ -10,6 +11,7 @@ import 'package:connected_notebook/features/notes/services/workspace_service.dar
 /// Business logic is delegated to repository and services
 class NoteProvider with ChangeNotifier {
   static const String trashTag = 'cop';
+  static const String _customFoldersPrefKey = 'custom_empty_folders_v1';
 
   // Dependencies injected via constructor
   final NoteRepository _repository;
@@ -26,6 +28,7 @@ class NoteProvider with ChangeNotifier {
   String? _selectedTag;
 
   // Cached derived state (invalidated whenever _notes mutates)
+  final Set<String> _customFolders = {};
   List<String>? _cachedFolders;
   Map<String, int>? _cachedFolderCounts;
   Map<String, int>? _cachedTagFrequency;
@@ -49,7 +52,12 @@ class NoteProvider with ChangeNotifier {
   // Computed properties (memoized)
   List<String> get folders {
     if (_cachedFolders != null) return _cachedFolders!;
-    final folderSet = _notes.map((n) => n.folderName).where((f) => f.isNotEmpty).toSet();
+    final folderSet = _notes
+        .where((n) => !n.tags.contains(trashTag))
+        .map((n) => n.folderName)
+        .where((f) => f.isNotEmpty)
+        .toSet();
+    folderSet.addAll(_customFolders.where((f) => f.isNotEmpty));
     if (!folderSet.contains('Genel')) folderSet.add('Genel');
     final list = folderSet.toList()..sort();
     _cachedFolders = List.unmodifiable(list);
@@ -126,6 +134,7 @@ class NoteProvider with ChangeNotifier {
     _setLoading(true);
 
     try {
+      await _loadCustomFolders();
       _notes = await _repository.getAllNotes();
       await _purgeExpiredTrashInternal();
       _invalidateDerivedCaches();
@@ -287,6 +296,74 @@ class NoteProvider with ChangeNotifier {
       _notifyOnce();
     }
     return trashedIds.length;
+  }
+
+  Future<void> _loadCustomFolders() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_customFoldersPrefKey);
+      if (saved != null) {
+        _customFolders
+          ..clear()
+          ..addAll(saved.map((e) => e.trim()).where((e) => e.isNotEmpty));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistCustomFolders() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _customFoldersPrefKey,
+        _customFolders.toList()..sort(),
+      );
+    } catch (_) {}
+  }
+
+  /// Creates an empty folder without forcing the user to create a note immediately.
+  Future<void> createFolder(String folderName) async {
+    final trimmed = folderName.trim();
+    if (trimmed.isEmpty) return;
+    _customFolders.add(trimmed);
+    await _persistCustomFolders();
+    _invalidateDerivedCaches();
+    _notifyOnce();
+  }
+
+  /// Renames a folder across all notes that belong to it (and custom empty folders).
+  Future<void> renameFolder(String oldName, String newName) async {
+    final trimmedNew = newName.trim();
+    if (trimmedNew.isEmpty || oldName == trimmedNew || oldName == 'Genel') {
+      return;
+    }
+    if (_customFolders.remove(oldName)) {
+      _customFolders.add(trimmedNew);
+      await _persistCustomFolders();
+    }
+    final affected = _notes.where((n) => n.folderName == oldName).toList();
+    for (final note in affected) {
+      await updateNote(note.copyWith(folderName: trimmedNew));
+    }
+    if (affected.isEmpty) {
+      _invalidateDerivedCaches();
+      _notifyOnce();
+    }
+  }
+
+  /// Deletes a folder by safely moving any notes inside it to 'Genel'.
+  Future<int> deleteFolder(String folderName) async {
+    if (folderName == 'Genel') return 0;
+    _customFolders.remove(folderName);
+    await _persistCustomFolders();
+    final affected = _notes.where((n) => n.folderName == folderName).toList();
+    for (final note in affected) {
+      await updateNote(note.copyWith(folderName: 'Genel'));
+    }
+    if (affected.isEmpty) {
+      _invalidateDerivedCaches();
+      _notifyOnce();
+    }
+    return affected.length;
   }
 
   /// Permanently removes trashed notes older than [maxAge] (default: 30 days).

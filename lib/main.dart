@@ -121,6 +121,8 @@ class ConnectedNotebookApp extends StatefulWidget {
 
 class _ConnectedNotebookAppState extends State<ConnectedNotebookApp>
     with WidgetsBindingObserver {
+  DateTime? _backgroundedAt;
+
   @override
   void initState() {
     super.initState();
@@ -139,32 +141,57 @@ class _ConnectedNotebookAppState extends State<ConnectedNotebookApp>
     // (which fires on Windows alt-tab, FilePicker dialogs, and biometric prompts).
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _backgroundedAt ??= DateTime.now();
       _handleAppBackgrounded();
+    } else if (state == AppLifecycleState.resumed) {
+      _handleAppResumed();
     }
   }
 
   Future<void> _handleAppBackgrounded() async {
     final biometricService = BiometricService();
     final isLockEnabled = await biometricService.isAppLockEnabled();
-    if (isLockEnabled) {
-      BiometricService.setSessionUnlocked(false);
-      final navContext = navigatorKey.currentContext;
-      if (navContext != null && navContext.mounted) {
-        try {
-          await navContext
-              .read<NoteEncryptionService>()
-              .lockVault(purgePersistedIfRecoverable: true);
-        } catch (_) {}
-      }
-      final route = AppLockRouteObserver.currentRoute;
-      if (route != '/lock' &&
-          route != '/splash' &&
-          route != '/terms-acceptance') {
-        navigatorKey.currentState?.pushNamed(
-          '/lock',
-          arguments: const {'popOnUnlock': true},
-        );
-      }
+    if (!isLockEnabled) return;
+    final timeoutSeconds = await biometricService.getLockTimeoutSeconds();
+    if (timeoutSeconds <= 0) {
+      await _lockAppAndVault();
+    }
+  }
+
+  Future<void> _handleAppResumed() async {
+    final backgroundedAt = _backgroundedAt;
+    _backgroundedAt = null;
+    if (backgroundedAt == null) return;
+
+    final biometricService = BiometricService();
+    final isLockEnabled = await biometricService.isAppLockEnabled();
+    if (!isLockEnabled) return;
+
+    final timeoutSeconds = await biometricService.getLockTimeoutSeconds();
+    if (timeoutSeconds > 0 &&
+        DateTime.now().difference(backgroundedAt).inSeconds >= timeoutSeconds) {
+      await _lockAppAndVault();
+    }
+  }
+
+  Future<void> _lockAppAndVault() async {
+    BiometricService.setSessionUnlocked(false);
+    final navContext = navigatorKey.currentContext;
+    if (navContext != null && navContext.mounted) {
+      try {
+        await navContext
+            .read<NoteEncryptionService>()
+            .lockVault(purgePersistedIfRecoverable: true);
+      } catch (_) {}
+    }
+    final route = AppLockRouteObserver.currentRoute;
+    if (route != '/lock' &&
+        route != '/splash' &&
+        route != '/terms-acceptance') {
+      navigatorKey.currentState?.pushNamed(
+        '/lock',
+        arguments: const {'popOnUnlock': true},
+      );
     }
   }
 

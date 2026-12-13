@@ -14,6 +14,8 @@ class NoteDesktopSidebar extends StatelessWidget {
   final ValueChanged<String> onSelectFolder;
   final ValueChanged<String> onSelectTag;
   final VoidCallback onCreateFolder;
+  final ValueChanged<String>? onRenameFolder;
+  final ValueChanged<String>? onDeleteFolder;
   final void Function(Note note, String folder)? onDropNoteToFolder;
 
   const NoteDesktopSidebar({
@@ -28,6 +30,8 @@ class NoteDesktopSidebar extends StatelessWidget {
     required this.onSelectFolder,
     required this.onSelectTag,
     required this.onCreateFolder,
+    this.onRenameFolder,
+    this.onDeleteFolder,
     this.onDropNoteToFolder,
   });
 
@@ -259,6 +263,9 @@ class NoteDesktopSidebar extends StatelessWidget {
             final count =
                 activeNotes.where((n) => n.folderName == folder).length;
             final isSelected = !showFavoritesOnly && selectedFolder == folder;
+            final canManageFolder =
+                folder != 'Genel' &&
+                (onRenameFolder != null || onDeleteFolder != null);
             final item = _buildSidebarItem(
               context,
               icon: isSelected ? Icons.folder_open : Icons.folder_outlined,
@@ -266,6 +273,39 @@ class NoteDesktopSidebar extends StatelessWidget {
               count: count,
               isSelected: isSelected,
               onTap: () => onSelectFolder(folder),
+              trailing: canManageFolder
+                  ? PopupMenuButton<String>(
+                      padding: EdgeInsets.zero,
+                      iconSize: 15,
+                      tooltip: 'Klasör Seçenekleri',
+                      icon: Icon(
+                        Icons.more_horiz,
+                        size: 15,
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.45),
+                      ),
+                      onSelected: (value) {
+                        if (value == 'rename') {
+                          onRenameFolder?.call(folder);
+                        } else if (value == 'delete') {
+                          onDeleteFolder?.call(folder);
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'rename',
+                          child: Text('Yeniden Adlandır'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Klasörü Sil',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    )
+                  : null,
             );
             if (onDropNoteToFolder == null) return item;
             return DragTarget<Note>(
@@ -432,6 +472,7 @@ class NoteDesktopSidebar extends StatelessWidget {
     int? count,
     bool isSelected = false,
     Color? iconColor,
+    Widget? trailing,
     required VoidCallback onTap,
   }) {
     final theme = Theme.of(context);
@@ -501,6 +542,10 @@ class NoteDesktopSidebar extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
+            if (trailing != null) ...[
+              const SizedBox(width: 2),
+              SizedBox(width: 22, height: 22, child: trailing),
             ],
           ],
         ),

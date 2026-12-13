@@ -9,6 +9,7 @@ class BiometricService {
       : _auth = auth ?? LocalAuthentication();
 
   static const String _appLockKey = 'app_lock_enabled';
+  static const String _appLockTimeoutKey = 'app_lock_timeout_seconds';
 
   static bool _isSessionUnlocked = false;
 
@@ -45,6 +46,23 @@ class BiometricService {
   Future<void> setAppLockEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_appLockKey, enabled);
+  }
+
+  /// Arka plana geçildiğinde kilitlenmeden önceki bekleme süresi (saniye).
+  /// `0` = anında kilitle (varsayılan).
+  Future<int> getLockTimeoutSeconds() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getInt(_appLockTimeoutKey) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Otomatik kilitleme bekleme süresini (saniye) günceller.
+  Future<void> setLockTimeoutSeconds(int seconds) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_appLockTimeoutKey, seconds < 0 ? 0 : seconds);
   }
 
   /// Kimlik doğrulama işlemini başlatır (Fail-closed).

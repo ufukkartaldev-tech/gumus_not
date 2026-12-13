@@ -13,6 +13,8 @@ class NoteNavigationDrawer extends StatelessWidget {
   final ValueChanged<String> onSelectFolder;
   final ValueChanged<String> onSelectTag;
   final VoidCallback? onCreateFolder;
+  final ValueChanged<String>? onRenameFolder;
+  final ValueChanged<String>? onDeleteFolder;
 
   const NoteNavigationDrawer({
     super.key,
@@ -23,6 +25,8 @@ class NoteNavigationDrawer extends StatelessWidget {
     required this.onSelectFolder,
     required this.onSelectTag,
     this.onCreateFolder,
+    this.onRenameFolder,
+    this.onDeleteFolder,
   });
 
   int _countWords(List<Note> notes) {
@@ -278,21 +282,56 @@ class NoteNavigationDrawer extends StatelessWidget {
         folderList.map((folder) {
           final count =
               activeNotes.where((n) => n.folderName == folder).length;
+          final canManage =
+              folder != 'Genel' &&
+              (onRenameFolder != null || onDeleteFolder != null);
           return ListTile(
             leading: const Icon(Icons.folder_outlined, size: 18),
             title: Text(folder),
-            trailing: Text(
-              count.toString(),
-              style: TextStyle(
-                color: Theme.of(context).disabledColor,
-                fontSize: 12,
-              ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  count.toString(),
+                  style: TextStyle(
+                    color: Theme.of(context).disabledColor,
+                    fontSize: 12,
+                  ),
+                ),
+                if (canManage)
+                  PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.more_vert, size: 18),
+                    tooltip: 'Klasör Seçenekleri',
+                    onSelected: (value) {
+                      Navigator.pop(context);
+                      if (value == 'rename') {
+                        onRenameFolder?.call(folder);
+                      } else if (value == 'delete') {
+                        onDeleteFolder?.call(folder);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'rename',
+                        child: Text('Yeniden Adlandır'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Klasörü Sil',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
             onTap: () {
               Navigator.pop(context);
               onSelectFolder(folder);
             },
-            contentPadding: const EdgeInsets.only(left: 32, right: 32),
+            contentPadding: const EdgeInsets.only(left: 32, right: 12),
             dense: true,
           );
         }),

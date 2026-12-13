@@ -398,6 +398,8 @@ class _NoteListScreenState extends State<NoteListScreen> {
         });
       },
       onCreateFolder: _showCreateFolderDialog,
+      onRenameFolder: _showRenameFolderDialog,
+      onDeleteFolder: _confirmDeleteFolder,
       onDropNoteToFolder: (note, folder) async {
         final noteProvider = Provider.of<NoteProvider>(context, listen: false);
         final isCurrentlyOpen =
@@ -681,17 +683,99 @@ class _NoteListScreenState extends State<NoteListScreen> {
   Future<void> _showCreateFolderDialog() async {
     final folderName = await NoteListDialogs.showCreateFolderDialog(context);
     if (folderName != null && mounted) {
-      _createFolderAndNote(folderName);
+      await Provider.of<NoteProvider>(context, listen: false)
+          .createFolder(folderName);
+      if (!mounted) return;
+      setState(() {
+        _selectedFolder = folderName;
+        _selectedTag = '';
+        _showFavoritesOnly = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"$folderName" klasörü oluşturuldu.')),
+      );
     }
   }
 
-  void _createFolderAndNote(String folderName) {
-    setState(() {
-      _selectedFolder = folderName;
-      _selectedTag = '';
-      _showFavoritesOnly = false;
-    });
-    _createNote(folderName: folderName);
+  Future<void> _showRenameFolderDialog(String oldName) async {
+    final controller = TextEditingController(text: oldName);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Klasörü Yeniden Adlandır'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Yeni Klasör Adı',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (val) => Navigator.pop(dialogCtx, val.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogCtx, controller.text.trim()),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (newName == null || newName.isEmpty || newName == oldName || !mounted) {
+      return;
+    }
+    await Provider.of<NoteProvider>(context, listen: false)
+        .renameFolder(oldName, newName);
+    if (!mounted) return;
+    if (_selectedFolder == oldName) {
+      setState(() => _selectedFolder = newName);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Klasör "$newName" olarak güncellendi.')),
+    );
+  }
+
+  Future<void> _confirmDeleteFolder(String folderName) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Klasörü Sil'),
+        content: Text(
+          '"$folderName" klasörü silinsin mi? İçindeki notlar silinmez, "Genel" klasörüne taşınır.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('İptal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Klasörü Sil'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final movedCount = await Provider.of<NoteProvider>(context, listen: false)
+        .deleteFolder(folderName);
+    if (!mounted) return;
+    if (_selectedFolder == folderName) {
+      setState(() => _selectedFolder = '');
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          movedCount > 0
+              ? '"$folderName" silindi. $movedCount not "Genel" klasörüne taşındı.'
+              : '"$folderName" klasörü silindi.',
+        ),
+      ),
+    );
   }
 
   PreferredSizeWidget _buildAppBar({bool isSplitView = false}) {
@@ -1708,6 +1792,8 @@ class _NoteListScreenState extends State<NoteListScreen> {
         });
       },
       onCreateFolder: _showCreateFolderDialog,
+      onRenameFolder: _showRenameFolderDialog,
+      onDeleteFolder: _confirmDeleteFolder,
     );
   }
 

@@ -28,6 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final NoteEncryptionService _fallbackEncryptionService =
       NoteEncryptionService();
   bool _isAppLockEnabled = false;
+  int _lockTimeoutSeconds = 0;
   bool _isLoadingLockSetting = true;
   bool _hasVaultEnvelope = false;
   bool _isVaultUnlocked = false;
@@ -58,11 +59,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadAppLockSetting() async {
     final enabled = await _biometricService.isAppLockEnabled();
+    final timeoutSeconds = await _biometricService.getLockTimeoutSeconds();
     final hasEnvelope = await _encryptionService.hasEnvelope();
     final isUnlocked = await _encryptionService.hasLocalKey();
     if (mounted) {
       setState(() {
         _isAppLockEnabled = enabled;
+        _lockTimeoutSeconds = timeoutSeconds;
         _hasVaultEnvelope = hasEnvelope;
         _isVaultUnlocked = isUnlocked;
         _isLoadingLockSetting = false;
@@ -285,6 +288,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
               ],
             ),
+            if (_isAppLockEnabled) ...[
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Otomatik Kilitleme Süresi',
+                          style: TextStyle(fontWeight: FontWeight.w500),
+                        ),
+                        Text(
+                          'Arka plana geçildiğinde kilitlenmeden önce beklenecek süre',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  DropdownButton<int>(
+                    value: const [0, 60, 300, 900].contains(_lockTimeoutSeconds)
+                        ? _lockTimeoutSeconds
+                        : 0,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('Hemen')),
+                      DropdownMenuItem(value: 60, child: Text('1 dakika')),
+                      DropdownMenuItem(value: 300, child: Text('5 dakika')),
+                      DropdownMenuItem(value: 900, child: Text('15 dakika')),
+                    ],
+                    onChanged: (val) async {
+                      if (val == null) return;
+                      await _biometricService.setLockTimeoutSeconds(val);
+                      if (mounted) {
+                        setState(() => _lockTimeoutSeconds = val);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
             const Divider(height: 24),
             ListTile(
               contentPadding: EdgeInsets.zero,
