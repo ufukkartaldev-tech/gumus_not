@@ -630,7 +630,8 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
                         cursorWidth: 2.2,
                         cursorRadius: const Radius.circular(2),
                         decoration: InputDecoration(
-                          hintText: 'Düşüncelerinizi buraya dökün...',
+                          hintText:
+                              'Yazmaya başlayın... (/ komutlar, [[ bağlantı, # etiket)',
                           hintStyle: TextStyle(
                             color: theme.disabledColor.withValues(alpha: 0.3),
                             fontStyle: FontStyle.italic,

@@ -157,18 +157,22 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
           tooltip: 'Yapay Zeka Asistanı',
         ),
 
-        // Save Button (Clean and prominent; icon-only pill on compact mobile screens)
+        // Save / Auto-save status button (calm tonal state when already saved)
         Padding(
           padding: EdgeInsets.symmetric(horizontal: isCompact ? 2.0 : 6.0),
           child: isCompact
               ? Tooltip(
-                  message: isDirty ? 'Kaydet (Değişiklik var)' : 'Kaydet',
+                  message: isDirty ? 'Kaydet (Değişiklik var)' : 'Kaydedildi',
                   child: FilledButton(
                     onPressed: isLoading ? null : onSaveNote,
                     style: FilledButton.styleFrom(
                       elevation: 0,
-                      backgroundColor: theme.primaryColor,
-                      foregroundColor: Colors.white,
+                      backgroundColor: isDirty || isAutoSaving
+                          ? theme.primaryColor
+                          : theme.colorScheme.surfaceContainerHighest,
+                      foregroundColor: isDirty || isAutoSaving
+                          ? Colors.white
+                          : theme.colorScheme.onSurfaceVariant,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -187,7 +191,12 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
                               color: Colors.white,
                             ),
                           )
-                        : const Icon(Icons.check_rounded, size: 18),
+                        : Icon(
+                            isDirty
+                                ? Icons.save_outlined
+                                : Icons.cloud_done_outlined,
+                            size: 18,
+                          ),
                   ),
                 )
               : ElevatedButton.icon(
@@ -201,12 +210,25 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.check_rounded, size: 18),
-                  label: Text(isDirty ? 'Kaydet*' : 'Kaydet'),
+                      : Icon(
+                          isDirty
+                              ? Icons.check_rounded
+                              : Icons.cloud_done_outlined,
+                          size: 18,
+                        ),
+                  label: Text(
+                    isAutoSaving
+                        ? 'Kaydediliyor'
+                        : (isDirty ? 'Kaydet*' : 'Kaydedildi'),
+                  ),
                   style: ElevatedButton.styleFrom(
                     elevation: 0,
-                    backgroundColor: theme.primaryColor,
-                    foregroundColor: Colors.white,
+                    backgroundColor: isDirty || isAutoSaving
+                        ? theme.primaryColor
+                        : theme.colorScheme.surfaceContainerHighest,
+                    foregroundColor: isDirty || isAutoSaving
+                        ? Colors.white
+                        : theme.colorScheme.onSurfaceVariant,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),

@@ -293,7 +293,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: _hasVaultEnvelope ? Colors.green : null,
               ),
               title: const Text(
-                'Kasa Parolası (Envelope Encryption)',
+                'Kasa Ana Parolası',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(

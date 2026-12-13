@@ -3,6 +3,7 @@ import 'package:connected_notebook/features/legal/services/terms_service.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
 import 'package:connected_notebook/features/legal/presentation/privacy_screen.dart';
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
+import 'package:connected_notebook/features/notes/services/welcome_note_seeder.dart';
 
 /// İlk açılışta kullanıcının sözleşmeyi onaylamasını zorunlu kılan karşılama ekranı.
 class TermsAcceptanceScreen extends StatefulWidget {
@@ -25,6 +26,9 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
 
     try {
       await TermsService.acceptTerms();
+      if (mounted) {
+        await WelcomeNoteSeeder.seedIfNeeded(context);
+      }
 
       if (widget.onAccepted != null) {
         widget.onAccepted!();
@@ -92,7 +96,7 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
                           ),
                         ),
                         child: Icon(
-                          Icons.gavel_rounded,
+                          Icons.auto_stories_rounded,
                           size: 46,
                           color: theme.primaryColor,
                         ),
@@ -111,7 +115,7 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Uygulamayı kullanmaya başlamadan önce lütfen kullanım şartlarını ve sözleşme detaylarını inceleyiniz.',
+                      'Yerel, hızlı ve gizlilik odaklı not defterinize başlamadan önce temel ilkeleri ve kullanım şartlarını kısaca inceleyebilirsiniz.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.hintColor,
