@@ -174,7 +174,7 @@ class NoteDesktopSidebar extends StatelessWidget {
           context,
           icon: Icons.push_pin_outlined,
           selectedIcon: Icons.push_pin,
-          title: 'Favoriler & Sabitler',
+          title: 'Sabitlenenler',
           count: pinnedNotesCount,
           isSelected: showFavoritesOnly,
           iconColor: Colors.amber,

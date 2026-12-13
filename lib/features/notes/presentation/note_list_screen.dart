@@ -895,7 +895,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
                   if (_showFavoritesOnly)
                     InputChip(
                       avatar: const Icon(Icons.push_pin, size: 16, color: Colors.amber),
-                      label: const Text('Sabitlenen Notlar'),
+                      label: const Text('Sabitlenenler'),
                       onDeleted: () => setState(() => _showFavoritesOnly = false),
                     ),
                   if (_selectedFolder.isNotEmpty)

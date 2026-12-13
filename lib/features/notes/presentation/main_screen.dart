@@ -92,7 +92,7 @@ class _MainScreenState extends State<MainScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _buildNavItem(0, Icons.article_outlined, 'Notlar'),
-              _buildNavItem(1, Icons.hub_outlined, 'Zihin'),
+              _buildNavItem(1, Icons.hub_outlined, 'Zihin Haritası'),
             ],
           ),
         ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:connected_notebook/features/ai/presentation/ai_settings_screen.dart';
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
 import 'package:connected_notebook/features/ai/models/ai_exception.dart';
 import 'package:connected_notebook/features/ai/models/ai_provider_type.dart';
@@ -32,7 +33,24 @@ class EditorAiSheet {
 
   Future<void> show(AiProvider aiProvider) async {
     if (!aiProvider.isAiEnabled) {
-      onError('Lütfen önce Ayarlar\'dan AI sağlayıcınızı yapılandırın.');
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Yapay zeka asistanını kullanmak için önce bir AI sağlayıcısı bağlayın.',
+          ),
+          duration: const Duration(seconds: 5),
+          action: SnackBarAction(
+            label: 'AI Ayarlarını Aç',
+            onPressed: () {
+              if (!context.mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AiSettingsScreen()),
+              );
+            },
+          ),
+        ),
+      );
       return;
     }
 
@@ -73,7 +91,7 @@ class EditorAiSheet {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  '✨ Geliştirici AI Asistanı',
+                  '✨ Yapay Zeka Asistanı',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
@@ -85,7 +103,7 @@ class EditorAiSheet {
                   ),
                   child: Text(
                     selectedText.isNotEmpty
-                        ? 'Hedef: Seçili Metin / Kod (${selectedText.length} karakter)'
+                        ? 'Hedef: Seçili Metin (${selectedText.length} karakter)'
                         : 'Hedef: Tüm Not (${targetText.length} karakter)',
                     style: TextStyle(
                       fontSize: 12,
@@ -95,6 +113,72 @@ class EditorAiSheet {
                   ),
                 ),
                 const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 16, bottom: 4),
+                    child: Text(
+                      'YAZI & NOT ARAÇLARI',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.summarize_rounded, color: Colors.blue),
+                  title: Text(selectedText.isNotEmpty ? 'Seçimi Özetle' : 'Notu Özetle'),
+                  subtitle: const Text('Ana noktaları kısa ve net biçimde çıkar'),
+                  onTap: () => Navigator.pop(sheetContext, 'summary'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.spellcheck_rounded, color: Colors.green),
+                  title: const Text('Yazımı & İmlayı Düzelt'),
+                  subtitle: const Text('Anlamı koruyarak akıcı ve hatasız hale getir'),
+                  onTap: () => Navigator.pop(sheetContext, 'proofread'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.format_list_bulleted_rounded, color: Colors.amber),
+                  title: const Text('Madde İşaretlerine Dönüştür'),
+                  subtitle: const Text('Metni düzenli ve okunaklı maddelere ayır'),
+                  onTap: () => Navigator.pop(sheetContext, 'bulletize'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.edit_note_rounded, color: Colors.purple),
+                  title: const Text('Devamını Yaz & Genişlet'),
+                  subtitle: const Text('Mevcut bağlama uygun devam paragrafı üret'),
+                  onTap: () => Navigator.pop(sheetContext, 'continue_writing'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.local_offer_rounded, color: Colors.orange),
+                  title: const Text('Etiket Öner'),
+                  onTap: () => Navigator.pop(sheetContext, 'tags'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.terminal_rounded, color: Colors.deepPurple),
+                  title: const Text('Özel Komut Çalıştır (Serbest Prompt)'),
+                  subtitle: const Text('Çeviri, soru-cevap, tablo veya özel talimat ver'),
+                  onTap: () => Navigator.pop(sheetContext, 'custom_prompt'),
+                ),
+                const Divider(),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 4, bottom: 4),
+                    child: Text(
+                      'GELİŞTİRİCİ ARAÇLARI',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.code_rounded, color: Colors.teal),
                   title: const Text('Kodu Açıkla & Analiz Et'),
@@ -112,23 +196,6 @@ class EditorAiSheet {
                   title: const Text('Teknik Dokümantasyon Üret'),
                   subtitle: const Text('Parametreler, dönüş tipleri ve kullanım örneği'),
                   onTap: () => Navigator.pop(sheetContext, 'generate_docs'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.terminal_rounded, color: Colors.deepPurple),
-                  title: const Text('Özel Komut Çalıştır (Serbest Prompt)'),
-                  subtitle: const Text('Birim testi yazdır, dil çevir veya özel soru sor'),
-                  onTap: () => Navigator.pop(sheetContext, 'custom_prompt'),
-                ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.summarize_rounded, color: Colors.blue),
-                  title: Text(selectedText.isNotEmpty ? 'Seçimi Özetle' : 'Notu Özetle'),
-                  onTap: () => Navigator.pop(sheetContext, 'summary'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.local_offer_rounded, color: Colors.orange),
-                  title: const Text('Etiket Öner'),
-                  onTap: () => Navigator.pop(sheetContext, 'tags'),
                 ),
               ],
             ),
@@ -165,6 +232,45 @@ class EditorAiSheet {
           insertPos: insertPos,
           successMessage: 'Özet eklendi!',
           useBlockquote: true,
+        );
+      } else if (action == 'proofread') {
+        await _streamBlockIntoEditor(
+          stream: aiProvider.streamCustomPrompt(
+            'Aşağıdaki metnin yazım, imla, noktalama ve anlatım bozukluklarını anlamını değiştirmeden düzelt. Sadece düzeltilmiş metni Türkçe Markdown formatında döndür.',
+            targetText,
+            noteId: noteId,
+            cacheActionKey: 'proofread',
+            isEncrypted: isEncrypted,
+          ),
+          blockTitle: '✍️ Düzeltilmiş Metin',
+          insertPos: insertPos,
+          successMessage: 'Düzeltilmiş metin eklendi!',
+        );
+      } else if (action == 'bulletize') {
+        await _streamBlockIntoEditor(
+          stream: aiProvider.streamCustomPrompt(
+            'Aşağıdaki metni net, anlaşılır ve hiyerarşik Markdown madde işaretlerine (-) dönüştür. Gereksiz tekrarları çıkar.',
+            targetText,
+            noteId: noteId,
+            cacheActionKey: 'bulletize',
+            isEncrypted: isEncrypted,
+          ),
+          blockTitle: '📋 Maddeleştirilmiş Not',
+          insertPos: insertPos,
+          successMessage: 'Maddeler eklendi!',
+        );
+      } else if (action == 'continue_writing') {
+        await _streamBlockIntoEditor(
+          stream: aiProvider.streamCustomPrompt(
+            'Aşağıdaki notun üslubuna ve bağlamına uygun şekilde 1-2 paragraf devamını yaz. Mevcut metni tekrar etme, doğrudan devam et.',
+            targetText,
+            noteId: noteId,
+            cacheActionKey: 'continue_writing',
+            isEncrypted: isEncrypted,
+          ),
+          blockTitle: '✨ AI Devam Önerisi',
+          insertPos: insertPos,
+          successMessage: 'Devam metni eklendi!',
         );
       } else if (action == 'explain_code') {
         await _streamBlockIntoEditor(

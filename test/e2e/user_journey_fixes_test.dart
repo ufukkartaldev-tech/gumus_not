@@ -564,7 +564,7 @@ Satır içi `#proje` ve https://example.com/#proje korunmalı.
         expect(find.text('Arşiv'), findsOneWidget);
 
         // Filter by Favorites
-        await tester.tap(find.text('Sabitlenen Notlar'));
+        await tester.tap(find.text('Sabitlenenler'));
         await tester.pumpAndSettle();
         expect(find.text('Sabit Not'), findsOneWidget);
         expect(find.text('Normal Not'), findsNothing);
@@ -652,7 +652,7 @@ Satır içi `#proje` ve https://example.com/#proje korunmalı.
         expect(find.byType(NoteSortPopupButton), findsOneWidget);
 
         // Switching to Zihin mounts GraphViewScreen lazily
-        await tester.tap(find.text('Zihin'));
+        await tester.tap(find.text('Zihin Haritası'));
         await tester.pump(const Duration(milliseconds: 200));
         expect(find.byType(GraphViewScreen), findsOneWidget);
         expect(tester.takeException(), isNull);

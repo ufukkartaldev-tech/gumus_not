@@ -105,7 +105,7 @@ class NoteNavigationDrawer extends StatelessWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.push_pin_outlined, color: Colors.amber),
-                  title: const Text('Sabitlenen Notlar'),
+                  title: const Text('Sabitlenenler'),
                   onTap: () {
                     Navigator.pop(context);
                     onSelectFavorites();
@@ -157,7 +157,7 @@ class NoteNavigationDrawer extends StatelessWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.hub, color: Colors.indigoAccent),
-                  title: const Text('Bağlantı Haritası'),
+                  title: const Text('Zihin Haritası'),
                   subtitle: const Text('İlişkisel Görünüm'),
                   onTap: () {
                     Navigator.pop(context);
