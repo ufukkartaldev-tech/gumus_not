@@ -135,7 +135,10 @@ class _GraphViewScreenState extends State<GraphViewScreen> {
   }
 
   Future<void> _rebuildGraphForQuery(String query) async {
-    final allNotes = Provider.of<NoteProvider>(context, listen: false).notes;
+    final allNotes = Provider.of<NoteProvider>(context, listen: false)
+        .notes
+        .where((n) => !n.tags.contains(NoteProvider.trashTag))
+        .toList();
     _lastNotesSignature = _computeNotesSignature(allNotes);
     final trimmed = TurkishTextUtils.toLowerCase(query.trim());
     final filteredNotes = trimmed.isEmpty

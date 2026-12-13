@@ -86,7 +86,13 @@ class NoteDesktopListPanel extends StatelessWidget {
       filterLabel = selectedFolder;
       hasActiveFilter = true;
     } else if (selectedTag.isNotEmpty) {
-      filterLabel = '#$selectedTag';
+      if (selectedTag == 'arsiv') {
+        filterLabel = 'Arşiv';
+      } else if (selectedTag == 'cop') {
+        filterLabel = 'Çöp Kutusu';
+      } else {
+        filterLabel = '#$selectedTag';
+      }
       hasActiveFilter = true;
     }
 

@@ -41,9 +41,14 @@ class NoteNavigationDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final noteProvider = Provider.of<NoteProvider>(context);
     final allNotes = noteProvider.notes;
+    final trashedCount =
+        allNotes.where((n) => n.tags.contains(NoteProvider.trashTag)).length;
+    final nonTrashedNotes = allNotes
+        .where((n) => !n.tags.contains(NoteProvider.trashTag))
+        .toList();
     final activeNotes =
-        allNotes.where((n) => !n.tags.contains('arsiv')).toList();
-    final archivedCount = allNotes.length - activeNotes.length;
+        nonTrashedNotes.where((n) => !n.tags.contains('arsiv')).toList();
+    final archivedCount = nonTrashedNotes.length - activeNotes.length;
     final primary = Theme.of(context).primaryColor;
 
     return Drawer(
@@ -129,6 +134,23 @@ class NoteNavigationDrawer extends StatelessWidget {
                   },
                 ),
                 ListTile(
+                  leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+                  title: const Text('Çöp Kutusu'),
+                  trailing: trashedCount > 0
+                      ? Text(
+                          trashedCount.toString(),
+                          style: TextStyle(
+                            color: Theme.of(context).disabledColor,
+                            fontSize: 12,
+                          ),
+                        )
+                      : null,
+                  onTap: () {
+                    Navigator.pop(context);
+                    onSelectTag(NoteProvider.trashTag);
+                  },
+                ),
+                ListTile(
                   leading: const Icon(Icons.today),
                   title: const Text('Bugünün Notu'),
                   onTap: () {
@@ -203,7 +225,8 @@ class NoteNavigationDrawer extends StatelessWidget {
     BuildContext context,
     NoteProvider noteProvider,
   ) {
-    final tags = noteProvider.tagFrequency.keys.where((t) => t != 'arsiv');
+    final tags = noteProvider.tagFrequency.keys
+        .where((t) => t != 'arsiv' && t != NoteProvider.trashTag);
 
     if (tags.isEmpty) {
       return [
@@ -234,8 +257,13 @@ class NoteNavigationDrawer extends StatelessWidget {
     NoteProvider noteProvider,
   ) {
     final folderList = noteProvider.folders;
-    final activeNotes =
-        noteProvider.notes.where((n) => !n.tags.contains('arsiv')).toList();
+    final activeNotes = noteProvider.notes
+        .where(
+          (n) =>
+              !n.tags.contains('arsiv') &&
+              !n.tags.contains(NoteProvider.trashTag),
+        )
+        .toList();
 
     final items = <Widget>[];
     if (folderList.isEmpty) {

@@ -9,6 +9,8 @@ import 'package:connected_notebook/features/notes/services/workspace_service.dar
 /// Follows Single Responsibility Principle: Only manages UI state
 /// Business logic is delegated to repository and services
 class NoteProvider with ChangeNotifier {
+  static const String trashTag = 'cop';
+
   // Dependencies injected via constructor
   final NoteRepository _repository;
   final SearchService _searchService;
@@ -69,7 +71,9 @@ class NoteProvider with ChangeNotifier {
     if (_cachedTagFrequency != null) return _cachedTagFrequency!;
     final Map<String, int> frequency = {};
     for (final note in _notes) {
+      if (note.tags.contains(trashTag)) continue;
       for (final tag in note.allTags) {
+        if (tag == trashTag) continue;
         frequency[tag] = (frequency[tag] ?? 0) + 1;
       }
     }
@@ -83,6 +87,7 @@ class NoteProvider with ChangeNotifier {
     if (_cachedActivityData != null) return _cachedActivityData!;
     final data = <DateTime, int>{};
     for (final note in _notes) {
+      if (note.tags.contains(trashTag)) continue;
       final date = DateTime.fromMillisecondsSinceEpoch(note.updatedAt);
       final normalized = DateTime(date.year, date.month, date.day);
       data[normalized] = (data[normalized] ?? 0) + 1;
@@ -122,6 +127,7 @@ class NoteProvider with ChangeNotifier {
 
     try {
       _notes = await _repository.getAllNotes();
+      await _purgeExpiredTrashInternal();
       _invalidateDerivedCaches();
       await _performSearch(_searchQuery);
       _notifyOnce(); // Single notification after all state changes
@@ -224,7 +230,7 @@ class NoteProvider with ChangeNotifier {
     }
   }
 
-  /// Delete a note by ID
+  /// Delete a note permanently by ID
   Future<void> deleteNote(int noteId) async {
     try {
       _workspaceService?.markInternalWrite();
@@ -238,6 +244,75 @@ class NoteProvider with ChangeNotifier {
     } catch (e) {
       debugPrint('Error deleting note: $e');
       rethrow;
+    }
+  }
+
+  /// Soft-delete a note by moving it to Trash (`cop` tag) so it can be restored.
+  Future<void> moveToTrash(Note note) async {
+    final tags = List<String>.from(note.tags);
+    if (!tags.contains(trashTag)) {
+      tags.add(trashTag);
+    }
+    final trashed = note.copyWith(
+      tags: tags,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    await updateNote(trashed);
+  }
+
+  /// Restore a trashed note back to its original folder and active list.
+  Future<void> restoreFromTrash(Note note) async {
+    final tags = List<String>.from(note.tags)..remove(trashTag);
+    final restored = note.copyWith(
+      tags: tags,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    await updateNote(restored);
+  }
+
+  /// Permanently delete all notes currently in Trash.
+  Future<int> emptyTrash() async {
+    final trashedIds = _notes
+        .where((n) => n.tags.contains(trashTag) && n.id != null)
+        .map((n) => n.id!)
+        .toList();
+    for (final id in trashedIds) {
+      _workspaceService?.markInternalWrite();
+      await _repository.deleteNote(id);
+    }
+    if (trashedIds.isNotEmpty) {
+      _notes.removeWhere((n) => trashedIds.contains(n.id));
+      _invalidateDerivedCaches();
+      await _performSearch(_searchQuery);
+      _notifyOnce();
+    }
+    return trashedIds.length;
+  }
+
+  /// Permanently removes trashed notes older than [maxAge] (default: 30 days).
+  Future<void> _purgeExpiredTrashInternal({
+    Duration maxAge = const Duration(days: 30),
+  }) async {
+    final cutoffMillis =
+        DateTime.now().subtract(maxAge).millisecondsSinceEpoch;
+    final expiredIds = _notes
+        .where(
+          (n) =>
+              n.tags.contains(trashTag) &&
+              n.id != null &&
+              n.updatedAt > 0 &&
+              n.updatedAt < cutoffMillis,
+        )
+        .map((n) => n.id!)
+        .toList();
+    for (final id in expiredIds) {
+      try {
+        _workspaceService?.markInternalWrite();
+        await _repository.deleteNote(id);
+        _notes.removeWhere((n) => n.id == id);
+      } catch (e) {
+        debugPrint('Error purging expired trashed note $id: $e');
+      }
     }
   }
 

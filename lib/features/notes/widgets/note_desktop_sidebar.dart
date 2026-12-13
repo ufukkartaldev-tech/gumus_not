@@ -37,13 +37,19 @@ class NoteDesktopSidebar extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final noteProvider = Provider.of<NoteProvider>(context);
     final allNotes = noteProvider.notes;
+    final trashedNotesCount =
+        allNotes.where((n) => n.tags.contains(NoteProvider.trashTag)).length;
+    final nonTrashedNotes = allNotes
+        .where((n) => !n.tags.contains(NoteProvider.trashTag))
+        .toList();
     final activeNotes =
-        allNotes.where((n) => !n.tags.contains('arsiv')).toList();
-    final archivedNotesCount = allNotes.length - activeNotes.length;
+        nonTrashedNotes.where((n) => !n.tags.contains('arsiv')).toList();
+    final archivedNotesCount = nonTrashedNotes.length - activeNotes.length;
     final pinnedNotesCount =
         activeNotes.where((n) => n.tags.contains('sabit')).length;
     final tagFreq = Map<String, int>.from(noteProvider.getTagFrequency())
-      ..remove('arsiv');
+      ..remove('arsiv')
+      ..remove(NoteProvider.trashTag);
     final folderList = noteProvider.folders;
 
     final sidebarWidth = isCollapsed ? 64.0 : 250.0;
@@ -123,6 +129,7 @@ class NoteDesktopSidebar extends StatelessWidget {
                     context,
                     pinnedNotesCount,
                     archivedNotesCount,
+                    trashedNotesCount,
                   )
                 : _buildExpandedSidebarContent(
                     context,
@@ -130,6 +137,7 @@ class NoteDesktopSidebar extends StatelessWidget {
                     activeNotes.length,
                     pinnedNotesCount,
                     archivedNotesCount,
+                    trashedNotesCount,
                     folderList,
                     tagFreq,
                   ),
@@ -149,6 +157,7 @@ class NoteDesktopSidebar extends StatelessWidget {
     int totalNotesCount,
     int pinnedNotesCount,
     int archivedNotesCount,
+    int trashedNotesCount,
     List<String> folderList,
     Map<String, int> tagFreq,
   ) {
@@ -156,6 +165,8 @@ class NoteDesktopSidebar extends StatelessWidget {
     final isAllSelected =
         !showFavoritesOnly && selectedFolder.isEmpty && selectedTag.isEmpty;
     final isArchiveSelected = !showFavoritesOnly && selectedTag == 'arsiv';
+    final isTrashSelected =
+        !showFavoritesOnly && selectedTag == NoteProvider.trashTag;
 
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
@@ -189,6 +200,16 @@ class NoteDesktopSidebar extends StatelessWidget {
           isSelected: isArchiveSelected,
           iconColor: Colors.blueGrey,
           onTap: () => onSelectTag('arsiv'),
+        ),
+        _buildSidebarItem(
+          context,
+          icon: Icons.delete_outline_rounded,
+          selectedIcon: Icons.delete_rounded,
+          title: 'Çöp Kutusu',
+          count: trashedNotesCount,
+          isSelected: isTrashSelected,
+          iconColor: Colors.redAccent,
+          onTap: () => onSelectTag(NoteProvider.trashTag),
         ),
 
         const SizedBox(height: 16),
@@ -306,11 +327,14 @@ class NoteDesktopSidebar extends StatelessWidget {
     BuildContext context,
     int pinnedCount,
     int archivedCount,
+    int trashedCount,
   ) {
     final theme = Theme.of(context);
     final isAllSelected =
         !showFavoritesOnly && selectedFolder.isEmpty && selectedTag.isEmpty;
     final isArchiveSelected = !showFavoritesOnly && selectedTag == 'arsiv';
+    final isTrashSelected =
+        !showFavoritesOnly && selectedTag == NoteProvider.trashTag;
 
     return SingleChildScrollView(
       child: Column(
@@ -333,7 +357,7 @@ class NoteDesktopSidebar extends StatelessWidget {
                   ? Colors.amber
                   : theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
-            tooltip: 'Favoriler & Sabitler ($pinnedCount)',
+            tooltip: 'Sabitlenenler ($pinnedCount)',
             onPressed: onSelectFavorites,
           ),
           IconButton(
@@ -345,6 +369,16 @@ class NoteDesktopSidebar extends StatelessWidget {
             ),
             tooltip: 'Arşiv ($archivedCount)',
             onPressed: () => onSelectTag('arsiv'),
+          ),
+          IconButton(
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              color: isTrashSelected
+                  ? Colors.redAccent
+                  : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+            tooltip: 'Çöp Kutusu ($trashedCount)',
+            onPressed: () => onSelectTag(NoteProvider.trashTag),
           ),
           const Divider(indent: 12, endIndent: 12),
           IconButton(

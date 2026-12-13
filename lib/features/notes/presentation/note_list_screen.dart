@@ -873,8 +873,10 @@ class _NoteListScreenState extends State<NoteListScreen> {
   }
 
   Widget _buildSearchAndFilter() {
-    final hasActiveViewFilter =
-        _showFavoritesOnly || _selectedFolder.isNotEmpty || _selectedTag == 'arsiv';
+    final hasActiveViewFilter = _showFavoritesOnly ||
+        _selectedFolder.isNotEmpty ||
+        _selectedTag == 'arsiv' ||
+        _selectedTag == NoteProvider.trashTag;
 
     return Column(
       children: [
@@ -910,6 +912,16 @@ class _NoteListScreenState extends State<NoteListScreen> {
                       label: const Text('Arşiv'),
                       onDeleted: () => setState(() => _selectedTag = ''),
                     ),
+                  if (_selectedTag == NoteProvider.trashTag)
+                    InputChip(
+                      avatar: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16,
+                        color: Colors.redAccent,
+                      ),
+                      label: const Text('Çöp Kutusu'),
+                      onDeleted: () => setState(() => _selectedTag = ''),
+                    ),
                 ],
               ),
             ),
@@ -927,13 +939,22 @@ class _NoteListScreenState extends State<NoteListScreen> {
         }
 
         var notes = noteProvider.searchResults;
+        final isTrashView = _selectedTag == NoteProvider.trashTag;
 
-        if (_selectedTag != 'arsiv') {
-          notes = notes.where((n) => !n.tags.contains('arsiv')).toList();
-        }
-
-        if (_selectedTag.isNotEmpty) {
-          notes = notes.where((n) => n.allTags.contains(_selectedTag)).toList();
+        if (isTrashView) {
+          notes = notes
+              .where((n) => n.tags.contains(NoteProvider.trashTag))
+              .toList();
+        } else {
+          notes = notes
+              .where((n) => !n.tags.contains(NoteProvider.trashTag))
+              .toList();
+          if (_selectedTag != 'arsiv') {
+            notes = notes.where((n) => !n.tags.contains('arsiv')).toList();
+          }
+          if (_selectedTag.isNotEmpty) {
+            notes = notes.where((n) => n.allTags.contains(_selectedTag)).toList();
+          }
         }
 
         if (_selectedFolder.isNotEmpty) {
@@ -1006,6 +1027,45 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
         return CustomScrollView(
           slivers: [
+            if (isTrashView)
+              SliverToBoxAdapter(
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.redAccent.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.auto_delete_outlined,
+                        size: 18,
+                        color: Colors.redAccent,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Çöp kutusundaki notlar 30 gün sonra kalıcı olarak silinir.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _confirmEmptyTrash,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.redAccent,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: const Text('Boşalt'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
             if (showHeatmap)
               SliverToBoxAdapter(
                 child: Column(
@@ -1257,7 +1317,9 @@ class _NoteListScreenState extends State<NoteListScreen> {
       createdAt: DateTime.now().millisecondsSinceEpoch,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
       folderName: folderName ?? (_selectedFolder.isNotEmpty ? _selectedFolder : 'Genel'),
-      tags: _selectedTag.isNotEmpty && _selectedTag != 'arsiv'
+      tags: _selectedTag.isNotEmpty &&
+              _selectedTag != 'arsiv' &&
+              _selectedTag != NoteProvider.trashTag
           ? [_selectedTag]
           : [],
     );
@@ -1292,7 +1354,89 @@ class _NoteListScreenState extends State<NoteListScreen> {
   }
 
   void _selectNote(Note note) {
+    if (note.tags.contains(NoteProvider.trashTag)) {
+      _showTrashedNoteActions(note);
+      return;
+    }
     _openEditor(note);
+  }
+
+  Future<void> _showTrashedNoteActions(Note note) async {
+    final title = note.title.isEmpty ? 'Başlıksız Not' : note.title;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.restore_from_trash_rounded, color: Colors.green),
+              title: const Text('Notu Geri Yükle'),
+              subtitle: Text('"$title" aktif notlarınıza döner'),
+              onTap: () => Navigator.pop(sheetCtx, 'restore'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.visibility_outlined),
+              title: const Text('İçeriği Görüntüle'),
+              onTap: () => Navigator.pop(sheetCtx, 'open'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_forever_rounded, color: Colors.red),
+              title: const Text(
+                'Kalıcı Olarak Sil',
+                style: TextStyle(color: Colors.red),
+              ),
+              onTap: () => Navigator.pop(sheetCtx, 'delete_forever'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'restore') {
+      await Provider.of<NoteProvider>(context, listen: false).restoreFromTrash(note);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"$title" geri yüklendi.')),
+      );
+    } else if (action == 'open') {
+      _openEditor(note);
+    } else if (action == 'delete_forever') {
+      await _deleteNote(note);
+    }
+  }
+
+  Future<void> _confirmEmptyTrash() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Çöp Kutusunu Boşalt'),
+        content: const Text(
+          'Çöp kutusundaki tüm notlar kalıcı olarak silinecek. Bu işlem geri alınamaz.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('İptal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Kalıcı Olarak Sil'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final deletedCount =
+        await Provider.of<NoteProvider>(context, listen: false).emptyTrash();
+    if (!mounted) return;
+    if (_selectedNote?.tags.contains(NoteProvider.trashTag) == true) {
+      setState(() => _selectedNote = null);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$deletedCount not kalıcı olarak silindi.')),
+    );
   }
 
   Future<void> _openEditor(Note note) async {
@@ -1332,6 +1476,10 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
 
   Future<void> _deleteNote(Note note) async {
+    if (!note.tags.contains(NoteProvider.trashTag)) {
+      _deleteNoteWithUndo(note);
+      return;
+    }
     final confirmed =
         await NoteListDialogs.showDeleteConfirmation(context, note);
     if (!confirmed || !mounted) return;
@@ -1376,8 +1524,13 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
   void _deleteNoteWithUndo(Note note) {
     if (note.id == null) return;
-    final noteToDelete = note;
-    Provider.of<NoteProvider>(context, listen: false).deleteNote(note.id!);
+    final noteProvider = Provider.of<NoteProvider>(context, listen: false);
+    if (note.tags.contains(NoteProvider.trashTag)) {
+      _deleteNote(note);
+      return;
+    }
+    final noteToTrash = note;
+    noteProvider.moveToTrash(noteToTrash);
     if (_selectedNote?.id == note.id) {
       setState(() {
         _selectedNote = null;
@@ -1387,12 +1540,14 @@ class _NoteListScreenState extends State<NoteListScreen> {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('"${note.title.isEmpty ? 'Başlıksız Not' : note.title}" silindi.'),
+        content: Text(
+          '"${note.title.isEmpty ? 'Başlıksız Not' : note.title}" çöp kutusuna taşındı.',
+        ),
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Geri Al',
           onPressed: () {
-            Provider.of<NoteProvider>(context, listen: false).addNote(noteToDelete);
+            noteProvider.restoreFromTrash(noteToTrash);
           },
         ),
       ),
@@ -1448,7 +1603,11 @@ class _NoteListScreenState extends State<NoteListScreen> {
   void _openRandomNote() {
     final notes = Provider.of<NoteProvider>(context, listen: false)
         .notes
-        .where((n) => !n.tags.contains('arsiv'))
+        .where(
+          (n) =>
+              !n.tags.contains('arsiv') &&
+              !n.tags.contains(NoteProvider.trashTag),
+        )
         .toList();
     if (notes.isNotEmpty) {
       notes.shuffle();
