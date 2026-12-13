@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:connected_notebook/features/ai/presentation/ai_settings_screen.dart';
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
 import 'package:connected_notebook/features/ai/models/ai_exception.dart';
@@ -221,8 +222,9 @@ class EditorAiSheet {
     onStartLoading();
 
     try {
+      var modified = false;
       if (action == 'summary') {
-        await _streamBlockIntoEditor(
+        modified = await _streamBlockIntoEditor(
           stream: aiProvider.streamSummary(
             targetText,
             noteId: noteId,
@@ -234,7 +236,7 @@ class EditorAiSheet {
           useBlockquote: true,
         );
       } else if (action == 'proofread') {
-        await _streamBlockIntoEditor(
+        modified = await _streamBlockIntoEditor(
           stream: aiProvider.streamCustomPrompt(
             'Aşağıdaki metnin yazım, imla, noktalama ve anlatım bozukluklarını anlamını değiştirmeden düzelt. Sadece düzeltilmiş metni Türkçe Markdown formatında döndür.',
             targetText,
@@ -247,7 +249,7 @@ class EditorAiSheet {
           successMessage: 'Düzeltilmiş metin eklendi!',
         );
       } else if (action == 'bulletize') {
-        await _streamBlockIntoEditor(
+        modified = await _streamBlockIntoEditor(
           stream: aiProvider.streamCustomPrompt(
             'Aşağıdaki metni net, anlaşılır ve hiyerarşik Markdown madde işaretlerine (-) dönüştür. Gereksiz tekrarları çıkar.',
             targetText,
@@ -260,7 +262,7 @@ class EditorAiSheet {
           successMessage: 'Maddeler eklendi!',
         );
       } else if (action == 'continue_writing') {
-        await _streamBlockIntoEditor(
+        modified = await _streamBlockIntoEditor(
           stream: aiProvider.streamCustomPrompt(
             'Aşağıdaki notun üslubuna ve bağlamına uygun şekilde 1-2 paragraf devamını yaz. Mevcut metni tekrar etme, doğrudan devam et.',
             targetText,
@@ -273,7 +275,7 @@ class EditorAiSheet {
           successMessage: 'Devam metni eklendi!',
         );
       } else if (action == 'explain_code') {
-        await _streamBlockIntoEditor(
+        modified = await _streamBlockIntoEditor(
           stream: aiProvider.streamCodeExplanation(
             targetText,
             noteId: noteId,
@@ -284,7 +286,7 @@ class EditorAiSheet {
           successMessage: 'Kod analizi eklendi!',
         );
       } else if (action == 'refactor_code') {
-        await _streamBlockIntoEditor(
+        modified = await _streamBlockIntoEditor(
           stream: aiProvider.streamCodeRefactor(
             targetText,
             noteId: noteId,
@@ -295,7 +297,7 @@ class EditorAiSheet {
           successMessage: 'Refactoring önerisi eklendi!',
         );
       } else if (action == 'generate_docs') {
-        await _streamBlockIntoEditor(
+        modified = await _streamBlockIntoEditor(
           stream: aiProvider.streamTechnicalDocs(
             targetText,
             noteId: noteId,
@@ -306,7 +308,7 @@ class EditorAiSheet {
           successMessage: 'Teknik dokümantasyon eklendi!',
         );
       } else if (action == 'custom_prompt' && customInstruction != null) {
-        await _streamBlockIntoEditor(
+        modified = await _streamBlockIntoEditor(
           stream: aiProvider.streamCustomPrompt(
             customInstruction,
             targetText,
@@ -326,6 +328,10 @@ class EditorAiSheet {
         );
         onTagsSuggested(suggestedTags);
         onSuccess('${suggestedTags.length} etiket eklendi!');
+        modified = true;
+      }
+      if (modified) {
+        onContentModified();
       }
     } on AiException catch (e) {
       onError(e.message);
@@ -333,90 +339,53 @@ class EditorAiSheet {
       onError('AI işlemi gerçekleştirilemedi: $e');
     } finally {
       onStopLoading();
-      onContentModified();
     }
   }
 
-  Future<void> _streamBlockIntoEditor({
+  /// Streams AI output into a reviewable preview sheet so the user can inspect,
+  /// copy, discard, or explicitly insert the result into the active note.
+  Future<bool> _streamBlockIntoEditor({
     required Stream<String> stream,
     required String blockTitle,
     required int insertPos,
     required String successMessage,
     bool useBlockquote = false,
   }) async {
+    if (!context.mounted) return false;
+    final generatedText = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => _AiPreviewBottomSheet(
+        title: blockTitle,
+        stream: stream,
+      ),
+    );
+
+    if (generatedText == null || generatedText.trim().isEmpty) {
+      return false;
+    }
+
     final initialText = contentController.text;
     final blockStart = insertPos.clamp(0, initialText.length);
     final header = useBlockquote
         ? '\n\n> **$blockTitle**\n> '
         : '\n\n### $blockTitle\n\n';
     const footer = '\n\n';
+    final formattedBody = useBlockquote
+        ? generatedText.trim().replaceAll('\n', '\n> ')
+        : generatedText.trim();
+    final block = '$header$formattedBody$footer';
 
-    final initialBlock = '$header$footer';
-    final textWithHeader = initialText.replaceRange(
-      blockStart,
-      blockStart,
-      initialBlock,
-    );
-    var currentBlockLength = initialBlock.length;
-
+    final updatedText = initialText.replaceRange(blockStart, blockStart, block);
     contentController.value = TextEditingValue(
-      text: textWithHeader,
+      text: updatedText,
       selection: TextSelection.collapsed(
-        offset: blockStart + header.length,
+        offset: (blockStart + block.length).clamp(0, updatedText.length),
       ),
     );
-
-    final pendingChunkBuffer = StringBuffer();
-    var formattedBody = '';
-    var lastFlushTime = DateTime.now();
-    const flushInterval = Duration(milliseconds: 85);
-
-    void flushPendingChunks({bool force = false}) {
-      if (pendingChunkBuffer.isEmpty) return;
-      final now = DateTime.now();
-      if (!force && now.difference(lastFlushTime) < flushInterval) {
-        return;
-      }
-      lastFlushTime = now;
-
-      final rawDelta = pendingChunkBuffer.toString();
-      pendingChunkBuffer.clear();
-
-      final formattedDelta = useBlockquote
-          ? rawDelta.replaceAll('\n', '\n> ')
-          : rawDelta;
-      formattedBody += formattedDelta;
-
-      final newBlock = '$header$formattedBody$footer';
-      final currentText = contentController.text;
-      final safeStart = blockStart.clamp(0, currentText.length);
-      final safeEnd = (blockStart + currentBlockLength).clamp(
-        safeStart,
-        currentText.length,
-      );
-
-      final updatedText = currentText.replaceRange(
-        safeStart,
-        safeEnd,
-        newBlock,
-      );
-      currentBlockLength = newBlock.length;
-
-      contentController.value = TextEditingValue(
-        text: updatedText,
-        selection: TextSelection.collapsed(
-          offset: (safeStart + newBlock.length).clamp(0, updatedText.length),
-        ),
-      );
-    }
-
-    await for (final chunk in stream) {
-      pendingChunkBuffer.write(chunk);
-      flushPendingChunks(force: false);
-    }
-
-    flushPendingChunks(force: true);
     onSuccess(successMessage);
+    return true;
   }
 
   Future<String?> _promptCustomAiInstruction(bool hasSelection) async {
@@ -506,5 +475,170 @@ class EditorAiSheet {
       ),
     );
     return confirmed ?? false;
+  }
+}
+
+class _AiPreviewBottomSheet extends StatefulWidget {
+  final String title;
+  final Stream<String> stream;
+
+  const _AiPreviewBottomSheet({
+    required this.title,
+    required this.stream,
+  });
+
+  @override
+  State<_AiPreviewBottomSheet> createState() => _AiPreviewBottomSheetState();
+}
+
+class _AiPreviewBottomSheetState extends State<_AiPreviewBottomSheet> {
+  final StringBuffer _buffer = StringBuffer();
+  StreamSubscription<String>? _subscription;
+  bool _isStreaming = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = widget.stream.listen(
+      (chunk) {
+        if (!mounted) return;
+        setState(() {
+          _buffer.write(chunk);
+        });
+      },
+      onError: (Object error) {
+        if (!mounted) return;
+        setState(() {
+          _isStreaming = false;
+          _errorMessage = error is AiException ? error.message : error.toString();
+        });
+      },
+      onDone: () {
+        if (!mounted) return;
+        setState(() {
+          _isStreaming = false;
+        });
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final currentText = _buffer.toString();
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.78,
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1F24) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (_isStreaming)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: theme.dividerColor.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  child: _errorMessage != null
+                      ? Text(
+                          'Hata: $_errorMessage',
+                          style: const TextStyle(color: Colors.red),
+                        )
+                      : SelectableText(
+                          currentText.isEmpty
+                              ? 'Yapay zeka yanıt oluşturuyor...'
+                              : currentText,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.5,
+                            color: currentText.isEmpty
+                                ? theme.hintColor
+                                : theme.colorScheme.onSurface,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(null),
+                  child: const Text('Vazgeç'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: currentText.trim().isEmpty
+                      ? null
+                      : () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: currentText.trim()),
+                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Panoya kopyalandı.')),
+                          );
+                        },
+                  icon: const Icon(Icons.copy_rounded, size: 16),
+                  label: const Text('Kopyala'),
+                ),
+                FilledButton.icon(
+                  onPressed: _isStreaming || currentText.trim().isEmpty
+                      ? null
+                      : () => Navigator.of(context).pop(currentText),
+                  icon: const Icon(Icons.add_task_rounded, size: 16),
+                  label: const Text('Nota Ekle'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

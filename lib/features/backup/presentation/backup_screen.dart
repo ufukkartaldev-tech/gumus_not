@@ -1,6 +1,8 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
+import 'package:connected_notebook/features/notes/services/workspace_service.dart';
 import 'package:connected_notebook/features/backup/services/backup_share_service.dart';
 import 'package:connected_notebook/features/backup/services/cloud_sync_service.dart';
 import 'package:connected_notebook/features/backup/widgets/backup_dialogs.dart';
@@ -290,6 +292,66 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
+  Future<void> _selectSyncedWorkspaceFolder() async {
+    try {
+      final selectedDirectory = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: 'Bulut Senkronizasyon Klasörünü Seçin',
+      );
+      if (selectedDirectory == null || !mounted) return;
+      final workspaceService = context.read<WorkspaceService>();
+      await workspaceService.setCustomWorkspacePath(selectedDirectory);
+      await _loadNoteCount();
+      _showSuccessMessage(
+        'Çalışma alanı güncellendi. Artık bu klasör üzerinden cihazlarınız otomatik senkronize olur.',
+      );
+    } catch (e) {
+      _showErrorMessage('Klasör seçilemedi: $e');
+    }
+  }
+
+  Widget _buildCrossDeviceSyncGuideCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.devices_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Çoklu Cihaz Senkronizasyonu (Telefon ↔ Bilgisayar)',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'GümüşNot tüm notları açık Markdown (.md) dosyaları olarak saklar. '
+              'Çalışma alanı klasörünüzü OneDrive, Google Drive Masaüstü, iCloud '
+              'veya Syncthing ile eşlenen bir klasöre yönlendirerek telefonunuz ve '
+              'bilgisayarınız arasında otomatik senkronizasyon kurabilirsiniz.',
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _selectSyncedWorkspaceFolder,
+                icon: const Icon(Icons.folder_special_outlined, size: 18),
+                label: const Text('Senkronize Klasör Seç (Çalışma Alanı)'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final busy = _isLoading || _cloudBusy;
@@ -332,6 +394,8 @@ class _BackupScreenState extends State<BackupScreen> {
                       onRestore: _restoreFromDrive,
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  _buildCrossDeviceSyncGuideCard(context),
                   const SizedBox(height: 16),
                   const BackupSecurityInfoCard(),
                 ],
