@@ -35,6 +35,21 @@ import 'package:connected_notebook/shared/widgets/empty_state_widget.dart';
 class NoteListScreen extends StatefulWidget {
   const NoteListScreen({super.key});
 
+  /// Active desktop workbench callback for creating a note inline in the right pane.
+  static VoidCallback? _desktopCreateNoteHandler;
+
+  /// Routes global `Ctrl+N` into the desktop workbench's inline editor instead
+  /// of pushing a separate full-screen `/note-editor` route on top of it.
+  static bool tryCreateNoteInDesktopWorkbench(BuildContext context) {
+    final handler = _desktopCreateNoteHandler;
+    if (handler == null) return false;
+    final width = MediaQuery.maybeOf(context)?.size.width ?? 0;
+    if (width < 800) return false;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    handler();
+    return true;
+  }
+
   @override
   State<NoteListScreen> createState() => _NoteListScreenState();
 }
@@ -86,13 +101,25 @@ class _NoteListScreenState extends State<NoteListScreen> {
   @override
   void initState() {
     super.initState();
+    NoteListScreen._desktopCreateNoteHandler = _handleExternalDesktopNewNote;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<NoteProvider>(context, listen: false).loadNotes();
     });
   }
 
+  void _handleExternalDesktopNewNote() {
+    if (!mounted) return;
+    _createNote();
+  }
+
   @override
   void dispose() {
+    if (identical(
+      NoteListScreen._desktopCreateNoteHandler,
+      _handleExternalDesktopNewNote,
+    )) {
+      NoteListScreen._desktopCreateNoteHandler = null;
+    }
     _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -234,8 +261,8 @@ class _NoteListScreenState extends State<NoteListScreen> {
       ),
       floatingActionButton: CustomFloatingActionButton(
         onPressed: () => _createNote(),
-        onLongPress: () => _createNote(templateContent: ''),
-        tooltip: 'Yeni Not (Uzun bas: Hızlı Boş Not)',
+        onLongPress: () => _createNote(showTemplatePicker: true),
+        tooltip: 'Yeni Not (Uzun bas: Şablondan Oluştur)',
         label: const Text('Yeni Not'),
         icon: const Icon(Icons.add),
       ),
@@ -1205,13 +1232,10 @@ class _NoteListScreenState extends State<NoteListScreen> {
     String? folderName,
     bool showTemplatePicker = false,
   }) async {
-    final initialWidth = MediaQuery.of(context).size.width;
-    final isDesktop = initialWidth >= 800;
-
-    // On desktop, Ctrl+N / Yeni Not opens a blank note immediately instead of
-    // blocking on the template picker; templates remain accessible from the menu
-    // and empty state.
-    if (templateContent == null && (!isDesktop || showTemplatePicker)) {
+    // Open a blank note immediately on both mobile and desktop for frictionless
+    // quick capture; templates remain accessible via long-press, menu, and
+    // empty-state actions.
+    if (templateContent == null && showTemplatePicker) {
       final selectedContent = await Navigator.push<String>(
         context,
         MaterialPageRoute(builder: (context) => const TemplateSelectionScreen()),

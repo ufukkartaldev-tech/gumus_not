@@ -261,7 +261,9 @@ class _ConnectedNotebookAppState extends State<ConnectedNotebookApp>
                     }
                     final context = navigatorKey.currentContext;
                     if (context != null) {
-                      Navigator.of(context).pushNamed('/note-editor');
+                      if (!NoteListScreen.tryCreateNoteInDesktopWorkbench(context)) {
+                        Navigator.of(context).pushNamed('/note-editor');
+                      }
                     }
                     return null;
                   },
