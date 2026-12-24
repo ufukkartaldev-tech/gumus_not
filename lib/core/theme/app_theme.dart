@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+/// Apple Human Interface Guidelines (iOS 18 / macOS Sequoia) System Tint Colors.
 enum AppThemeColor {
-  indigo(Color(0xFF6366F1), 'İndigo'),
-  blue(Color(0xFF3B82F6), 'Mavi'),
-  teal(Color(0xFF14B8A6), 'Turkuaz'),
-  green(Color(0xFF10B981), 'Yeşil'),
-  orange(Color(0xFFF97316), 'Turuncu'),
-  pink(Color(0xFFEC4899), 'Pembe'),
-  purple(Color(0xFFA855F7), 'Mor'),
-  red(Color(0xFFEF4444), 'Kırmızı');
+  blue(Color(0xFF007AFF), 'Apple Mavi'),
+  amber(Color(0xFFFF9F0A), 'Apple Notlar Sarısı'),
+  indigo(Color(0xFF5856D6), 'İndigo'),
+  teal(Color(0xFF30B0C7), 'Turkuaz'),
+  green(Color(0xFF34C759), 'Yeşil'),
+  orange(Color(0xFFFF9500), 'Turuncu'),
+  pink(Color(0xFFFF2D55), 'Pembe'),
+  purple(Color(0xFFAF52DE), 'Mor'),
+  red(Color(0xFFFF3B30), 'Kırmızı');
 
   final Color color;
   final String label;
@@ -16,6 +18,8 @@ enum AppThemeColor {
 }
 
 enum PresetTheme {
+  cupertinoLight('Cupertino Açık', 'Apple macOS & iOS saf aydınlık'),
+  cupertinoDark('Cupertino Gece', 'Apple Pro gümüş & gece'),
   dracula('Dracula', 'Karanlık ve profesyonel'),
   nord('Nord', 'Nordik ve sakin'),
   solarized('Solarized', 'Göz dostu ve sıcak'),
@@ -31,12 +35,45 @@ enum PresetTheme {
 }
 
 class AppTheme {
+  /// SF Pro / Apple System UI font family stack with cross-platform fallbacks.
+  static const String systemFontFamily = '.SF Pro Text';
+  static const List<String> systemFontFallbacks = [
+    '.AppleSystemUIFont',
+    'SF Pro Display',
+    'SF Pro Text',
+    'Segoe UI Variable Text',
+    'Segoe UI Variable Display',
+    'Segoe UI',
+    'Helvetica Neue',
+    'Roboto',
+  ];
+
+  // APPLE CUPERTINO SYSTEM SURFACES (macOS Sequoia & iOS 18)
+  static const Color darkBackground = Color(0xFF000000);
+  static const Color darkCanvasBackground = Color(0xFF111113);
+  static const Color darkSurface = Color(0xFF1C1C1E);
+  static const Color darkSurfaceHighlight = Color(0xFF2C2C2E);
+  static const Color darkBorder = Color(0xFF38383A);
+  static const Color darkTextPrimary = Color(0xFFF5F5F7);
+  static const Color darkTextSecondary = Color(0xFF8E8E93);
+
+  static const Color lightBackground = Color(0xFFF2F2F7);
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightSurfaceHighlight = Color(0xFFE5E5EA);
+  static const Color lightBorder = Color(0xFFD1D1D6);
+  static const Color lightTextPrimary = Color(0xFF1D1D1F);
+  static const Color lightTextSecondary = Color(0xFF6E6E73);
+
+  static const Color appleBlueLight = Color(0xFF007AFF);
+  static const Color appleBlueDark = Color(0xFF0A84FF);
+  static const Color appleGreen = Color(0xFF34C759);
+  static const Color errorColor = Color(0xFFFF3B30);
+
   // DRACULA Theme Colors
   static const Color draculaBackground = Color(0xFF282A36);
   static const Color draculaSurface = Color(0xFF1E1F29);
   static const Color draculaBorder = Color(0xFF44475A);
   static const Color draculaTextPrimary = Color(0xFFF8F8F2);
-  // Brightened from #6272A4 (~3.3:1) to meet WCAG AA contrast (~6.2:1) on #282A36.
   static const Color draculaTextSecondary = Color(0xFF93A2D4);
   static const Color draculaPink = Color(0xFFFF79C6);
   static const Color draculaPurple = Color(0xFFBD93F9);
@@ -52,7 +89,6 @@ class AppTheme {
   static const Color nordSurface = Color(0xFF3B4252);
   static const Color nordBorder = Color(0xFF434C5E);
   static const Color nordTextPrimary = Color(0xFFD8DEE9);
-  // Brightened from #4C566A (~2.1:1) to meet WCAG AA contrast (~5.8:1) on #2E3440.
   static const Color nordTextSecondary = Color(0xFF9AA5B8);
   static const Color nordBlue = Color(0xFF5E81AC);
   static const Color nordCyan = Color(0xFF88C0D0);
@@ -144,171 +180,186 @@ class AppTheme {
   static const Color oneDarkBlue = Color(0xFF61AFEF);
   static const Color oneDarkPurple = Color(0xFFC678DD);
 
-  // Default Theme Colors (for backward compatibility)
-  static const Color darkBackground = Color(0xFF0A0B10);
-  static const Color darkSurface = Color(0xFF131620);
-  static const Color darkSurfaceHighlight = Color(0xFF1A1E2C);
-  static const Color darkBorder = Color(0xFF222736);
-  static const Color darkTextPrimary = Color(0xFFF1F5F9);
-  static const Color darkTextSecondary = Color(0xFF94A3B8);
-
-  static const Color lightBackground = Color(0xFFF6F8FA);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightBorder = Color(0xFFE2E8F0);
-  static const Color lightTextPrimary = Color(0xFF1E293B);
-  static const Color lightTextSecondary = Color(0xFF64748B);
-
-  static const Color errorColor = Color(0xFFEF4444);
-
   static ThemeData getPresetTheme(PresetTheme preset) {
     switch (preset) {
+      case PresetTheme.cupertinoLight:
+        return getTheme(mode: ThemeMode.light, color: AppThemeColor.blue);
+      case PresetTheme.cupertinoDark:
+        return getTheme(mode: ThemeMode.dark, color: AppThemeColor.blue);
       case PresetTheme.dracula:
-        return _buildDraculaTheme();
+        return _buildThemeData(
+          background: draculaBackground,
+          surface: draculaSurface,
+          surfaceHighlight: const Color(0xFF343746),
+          border: draculaBorder,
+          textPrimary: draculaTextPrimary,
+          textSecondary: draculaTextSecondary,
+          primaryColor: draculaPurple,
+          brightness: Brightness.dark,
+        );
       case PresetTheme.nord:
-        return _buildNordTheme();
+        return _buildThemeData(
+          background: nordBackground,
+          surface: nordSurface,
+          surfaceHighlight: const Color(0xFF434C5E),
+          border: nordBorder,
+          textPrimary: nordTextPrimary,
+          textSecondary: nordTextSecondary,
+          primaryColor: nordCyan,
+          brightness: Brightness.dark,
+        );
       case PresetTheme.solarized:
-        return _buildSolarizedTheme();
+        return _buildThemeData(
+          background: solarizedBackground,
+          surface: solarizedSurface,
+          surfaceHighlight: const Color(0xFF0A4250),
+          border: solarizedBorder,
+          textPrimary: solarizedTextPrimary,
+          textSecondary: solarizedTextSecondary,
+          primaryColor: solarizedBlue,
+          brightness: Brightness.dark,
+        );
       case PresetTheme.gruvbox:
-        return _buildGruvboxTheme();
+        return _buildThemeData(
+          background: gruvboxBackground,
+          surface: gruvboxSurface,
+          surfaceHighlight: const Color(0xFF504945),
+          border: gruvboxBorder,
+          textPrimary: gruvboxTextPrimary,
+          textSecondary: gruvboxTextSecondary,
+          primaryColor: gruvboxYellow,
+          brightness: Brightness.dark,
+        );
       case PresetTheme.github:
-        return _buildGithubTheme();
+        return _buildThemeData(
+          background: githubBackground,
+          surface: githubSurface,
+          surfaceHighlight: const Color(0xFF21262D),
+          border: githubBorder,
+          textPrimary: githubTextPrimary,
+          textSecondary: githubTextSecondary,
+          primaryColor: githubBlue,
+          brightness: Brightness.dark,
+        );
       case PresetTheme.vscode:
-        return _buildVSCodeTheme();
+        return _buildThemeData(
+          background: vscodeBackground,
+          surface: vscodeSurface,
+          surfaceHighlight: const Color(0xFF2D2D30),
+          border: vscodeBorder,
+          textPrimary: vscodeTextPrimary,
+          textSecondary: vscodeTextSecondary,
+          primaryColor: vscodeBlue,
+          brightness: Brightness.dark,
+        );
       case PresetTheme.monokai:
-        return _buildMonokaiTheme();
+        return _buildThemeData(
+          background: monokaiBackground,
+          surface: monokaiSurface,
+          surfaceHighlight: const Color(0xFF383830),
+          border: monokaiBorder,
+          textPrimary: monokaiTextPrimary,
+          textSecondary: monokaiTextSecondary,
+          primaryColor: monokaiPink,
+          brightness: Brightness.dark,
+        );
       case PresetTheme.oneDark:
-        return _buildOneDarkTheme();
+        return _buildThemeData(
+          background: oneDarkBackground,
+          surface: oneDarkSurface,
+          surfaceHighlight: const Color(0xFF323842),
+          border: oneDarkBorder,
+          textPrimary: oneDarkTextPrimary,
+          textSecondary: oneDarkTextSecondary,
+          primaryColor: oneDarkBlue,
+          brightness: Brightness.dark,
+        );
     }
   }
 
-  static ThemeData _buildDraculaTheme() {
-    return _buildThemeData(
-      background: draculaBackground,
-      surface: draculaSurface,
-      border: draculaBorder,
-      textPrimary: draculaTextPrimary,
-      textSecondary: draculaTextSecondary,
-      primaryColor: draculaPink,
-      brightness: Brightness.dark,
-    );
-  }
+  static ThemeData getTheme({
+    required ThemeMode mode,
+    required AppThemeColor color,
+  }) {
+    final isDark = mode == ThemeMode.dark;
+    final primaryColor = (isDark && color == AppThemeColor.blue)
+        ? appleBlueDark
+        : color.color;
 
-  static ThemeData _buildNordTheme() {
     return _buildThemeData(
-      background: nordBackground,
-      surface: nordSurface,
-      border: nordBorder,
-      textPrimary: nordTextPrimary,
-      textSecondary: nordTextSecondary,
-      primaryColor: nordBlue,
-      brightness: Brightness.dark,
-    );
-  }
-
-  static ThemeData _buildSolarizedTheme() {
-    return _buildThemeData(
-      background: solarizedBackground,
-      surface: solarizedSurface,
-      border: solarizedBorder,
-      textPrimary: solarizedTextPrimary,
-      textSecondary: solarizedTextSecondary,
-      primaryColor: solarizedBlue,
-      brightness: Brightness.dark,
-    );
-  }
-
-  static ThemeData _buildGruvboxTheme() {
-    return _buildThemeData(
-      background: gruvboxBackground,
-      surface: gruvboxSurface,
-      border: gruvboxBorder,
-      textPrimary: gruvboxTextPrimary,
-      textSecondary: gruvboxTextSecondary,
-      primaryColor: gruvboxGreen,
-      brightness: Brightness.dark,
-    );
-  }
-
-  static ThemeData _buildGithubTheme() {
-    return _buildThemeData(
-      background: githubBackground,
-      surface: githubSurface,
-      border: githubBorder,
-      textPrimary: githubTextPrimary,
-      textSecondary: githubTextSecondary,
-      primaryColor: githubBlue,
-      brightness: Brightness.dark,
-    );
-  }
-
-  static ThemeData _buildVSCodeTheme() {
-    return _buildThemeData(
-      background: vscodeBackground,
-      surface: vscodeSurface,
-      border: vscodeBorder,
-      textPrimary: vscodeTextPrimary,
-      textSecondary: vscodeTextSecondary,
-      primaryColor: vscodeBlue,
-      brightness: Brightness.dark,
-    );
-  }
-
-  static ThemeData _buildMonokaiTheme() {
-    return _buildThemeData(
-      background: monokaiBackground,
-      surface: monokaiSurface,
-      border: monokaiBorder,
-      textPrimary: monokaiTextPrimary,
-      textSecondary: monokaiTextSecondary,
-      primaryColor: monokaiPink,
-      brightness: Brightness.dark,
-    );
-  }
-
-  static ThemeData _buildOneDarkTheme() {
-    return _buildThemeData(
-      background: oneDarkBackground,
-      surface: oneDarkSurface,
-      border: oneDarkBorder,
-      textPrimary: oneDarkTextPrimary,
-      textSecondary: oneDarkTextSecondary,
-      primaryColor: oneDarkBlue,
-      brightness: Brightness.dark,
+      background: isDark ? darkCanvasBackground : lightBackground,
+      surface: isDark ? darkSurface : lightSurface,
+      surfaceHighlight: isDark ? darkSurfaceHighlight : lightSurfaceHighlight,
+      border: isDark ? darkBorder : lightBorder,
+      textPrimary: isDark ? darkTextPrimary : lightTextPrimary,
+      textSecondary: isDark ? darkTextSecondary : lightTextSecondary,
+      primaryColor: primaryColor,
+      brightness: isDark ? Brightness.dark : Brightness.light,
     );
   }
 
   static ThemeData _buildThemeData({
     required Color background,
     required Color surface,
+    required Color surfaceHighlight,
     required Color border,
     required Color textPrimary,
     required Color textSecondary,
     required Color primaryColor,
     required Brightness brightness,
   }) {
+    final isDark = brightness == Brightness.dark;
+
     final baseTextStyle = TextStyle(
-      fontFamily: 'Inter',
-      letterSpacing: -0.01,
+      fontFamily: systemFontFamily,
+      fontFamilyFallback: systemFontFallbacks,
+      letterSpacing: -0.2,
       color: textPrimary,
     );
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'Inter',
+      fontFamily: systemFontFamily,
+      fontFamilyFallback: systemFontFallbacks,
       brightness: brightness,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: primaryColor.withValues(alpha: isDark ? 0.10 : 0.06),
+      hoverColor: isDark
+          ? Colors.white.withValues(alpha: 0.04)
+          : Colors.black.withValues(alpha: 0.03),
+      dividerColor: border,
+      disabledColor: textSecondary,
+      hintColor: textSecondary.withValues(alpha: 0.65),
+      cardColor: surface,
+
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        },
+      ),
 
       colorScheme: ColorScheme(
         brightness: brightness,
         primary: primaryColor,
         onPrimary: Colors.white,
+        primaryContainer: primaryColor.withValues(alpha: isDark ? 0.22 : 0.12),
+        onPrimaryContainer: isDark ? Colors.white : primaryColor,
         secondary: primaryColor,
         onSecondary: Colors.white,
+        secondaryContainer: surfaceHighlight,
+        onSecondaryContainer: textPrimary,
         error: errorColor,
         onError: Colors.white,
         surface: surface,
         onSurface: textPrimary,
-        secondaryContainer: surface.withValues(alpha: 0.8),
+        onSurfaceVariant: textSecondary,
+        surfaceContainerHighest: surfaceHighlight,
         outline: border,
+        outlineVariant: border.withValues(alpha: 0.5),
       ),
 
       scaffoldBackgroundColor: background,
@@ -317,24 +368,33 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor: background,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: textPrimary,
         centerTitle: false,
-        iconTheme: IconThemeData(color: textPrimary),
+        iconTheme: IconThemeData(color: primaryColor, size: 22),
+        actionsIconTheme: IconThemeData(color: primaryColor, size: 21),
         titleTextStyle: baseTextStyle.copyWith(
-          fontSize: 24,
+          fontSize: 22,
           fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
+          letterSpacing: -0.55,
+          color: textPrimary,
         ),
       ),
 
       cardTheme: CardThemeData(
         color: surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shadowColor: Colors.black.withValues(alpha: 0.1),
+        shadowColor: Colors.black.withValues(alpha: 0.04),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: border, width: 1),
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.07)
+                : Colors.black.withValues(alpha: 0.045),
+            width: 0.5,
+          ),
         ),
       ),
 
@@ -342,15 +402,61 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryColor,
           foregroundColor: Colors.white,
-          elevation: 4,
-          shadowColor: primaryColor.withValues(alpha: 0.4),
+          disabledBackgroundColor:
+              isDark ? surfaceHighlight : const Color(0xFFE5E5EA),
+          disabledForegroundColor:
+              textSecondary.withValues(alpha: 0.5),
+          elevation: 0,
+          shadowColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           textStyle: baseTextStyle.copyWith(
             fontWeight: FontWeight.w600,
             fontSize: 15,
+            letterSpacing: -0.25,
+          ),
+        ),
+      ),
+
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          textStyle: baseTextStyle.copyWith(
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+            letterSpacing: -0.25,
+          ),
+        ),
+      ),
+
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textPrimary,
+          backgroundColor: isDark
+              ? Colors.white.withValues(alpha: 0.04)
+              : Colors.white.withValues(alpha: 0.7),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : Colors.black.withValues(alpha: 0.10),
+            width: 0.8,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          textStyle: baseTextStyle.copyWith(
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            letterSpacing: -0.2,
           ),
         ),
       ),
@@ -358,243 +464,237 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: primaryColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          textStyle: baseTextStyle.copyWith(fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          textStyle: baseTextStyle.copyWith(
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            letterSpacing: -0.2,
+          ),
         ),
       ),
 
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 3,
+        highlightElevation: 4,
+        shape: const StadiumBorder(),
+      ),
+
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.all(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return appleGreen;
+          }
+          return isDark
+              ? const Color(0xFF39393D)
+              : const Color(0xFFE9E9EA);
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+        ),
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return primaryColor;
+          }
+          return Colors.transparent;
+        }),
+        side: BorderSide(color: border, width: 1.4),
+      ),
+
+      dialogTheme: DialogThemeData(
+        backgroundColor: isDark ? const Color(0xFF1E1E20) : Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 16,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.5 : 0.16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.10)
+                : Colors.black.withValues(alpha: 0.06),
+            width: 0.5,
+          ),
+        ),
+        titleTextStyle: baseTextStyle.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+        ),
+        contentTextStyle: baseTextStyle.copyWith(
+          fontSize: 13.5,
+          color: textSecondary,
+          height: 1.45,
+        ),
+      ),
+
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+      ),
+
+      popupMenuTheme: PopupMenuThemeData(
+        color: isDark ? const Color(0xFF252528) : Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 10,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.10)
+                : Colors.black.withValues(alpha: 0.07),
+            width: 0.5,
+          ),
+        ),
+        textStyle: baseTextStyle.copyWith(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor:
+            isDark ? const Color(0xFF2C2C2E) : const Color(0xFF1D1D1F),
+        contentTextStyle: baseTextStyle.copyWith(
+          color: Colors.white,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+        actionTextColor: appleBlueDark,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
+
+      chipTheme: ChipThemeData(
+        backgroundColor: isDark
+            ? const Color(0xFF2C2C2E)
+            : const Color(0xFFE5E5EA).withValues(alpha: 0.7),
+        selectedColor: primaryColor.withValues(alpha: isDark ? 0.24 : 0.14),
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        labelStyle: baseTextStyle.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
       ),
 
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface.withValues(alpha: 0.8),
+        fillColor: isDark
+            ? const Color(0xFF767680).withValues(alpha: 0.24)
+            : const Color(0xFF767680).withValues(alpha: 0.11),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
+          horizontal: 14,
+          vertical: 13,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: border),
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.transparent),
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: primaryColor, width: 2),
+          borderRadius: BorderRadius.circular(11),
+          borderSide: BorderSide(color: primaryColor, width: 1.5),
         ),
-        labelStyle: TextStyle(color: textSecondary),
-        hintStyle: TextStyle(color: textSecondary.withValues(alpha: 0.5)),
+        labelStyle: TextStyle(color: textSecondary, fontSize: 14),
+        hintStyle: TextStyle(
+          color: textSecondary.withValues(alpha: 0.65),
+          fontSize: 14,
+          letterSpacing: -0.15,
+        ),
       ),
 
       textTheme: TextTheme(
+        displaySmall: baseTextStyle.copyWith(
+          fontSize: 34,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.8,
+        ),
         headlineLarge: baseTextStyle.copyWith(
           fontSize: 32,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.75,
         ),
         headlineMedium: baseTextStyle.copyWith(
           fontSize: 28,
-          fontWeight: FontWeight.bold,
-        ),
-        titleLarge: baseTextStyle.copyWith(
-          fontSize: 20,
           fontWeight: FontWeight.w700,
+          letterSpacing: -0.65,
         ),
-        titleMedium: baseTextStyle.copyWith(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
-        bodyLarge: baseTextStyle.copyWith(fontSize: 16, height: 1.5),
-        bodyMedium: baseTextStyle.copyWith(
-          fontSize: 14,
-          color: textSecondary,
-          height: 1.5,
-        ),
-        bodySmall: baseTextStyle.copyWith(
-          fontSize: 12,
-          color: textSecondary.withValues(alpha: 0.7),
-        ),
-      ),
-
-      dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
-
-      iconTheme: IconThemeData(color: textSecondary, size: 22),
-    );
-  }
-
-  static ThemeData getTheme({
-    required ThemeMode mode,
-    required AppThemeColor color,
-  }) {
-    final isDark = mode == ThemeMode.dark;
-    final primaryColor = color.color;
-
-    final background = isDark ? darkBackground : lightBackground;
-    final surface = isDark ? darkSurface : lightSurface;
-    final border = isDark ? darkBorder : lightBorder;
-    final textPrimary = isDark ? darkTextPrimary : lightTextPrimary;
-    final textSecondary = isDark ? darkTextSecondary : lightTextSecondary;
-
-    // Define a base text style for consistency
-    final baseTextStyle = TextStyle(
-      fontFamily: 'Inter',
-      letterSpacing: -0.01, // Modern tight tracking
-      color: textPrimary,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      fontFamily: 'Inter',
-      brightness: isDark ? Brightness.dark : Brightness.light,
-
-      // Sophisticated Color Scheme
-      colorScheme: ColorScheme(
-        brightness: isDark ? Brightness.dark : Brightness.light,
-        primary: primaryColor,
-        onPrimary: Colors.white,
-        secondary: primaryColor, // Could use a variation if needed
-        onSecondary: Colors.white,
-        error: errorColor,
-        onError: Colors.white,
-        surface: surface,
-        onSurface: textPrimary,
-        secondaryContainer: isDark ? darkSurfaceHighlight : Color(0xFFF9FAFB),
-        outline: border,
-      ),
-
-      scaffoldBackgroundColor: background,
-
-      // Modern AppBar
-      appBarTheme: AppBarTheme(
-        elevation: 0,
-        scrolledUnderElevation: 0, // Keep flat when scrolling
-        backgroundColor: background,
-        foregroundColor: textPrimary,
-        centerTitle: false,
-        iconTheme: IconThemeData(color: textPrimary),
-        titleTextStyle: baseTextStyle.copyWith(
-          fontSize: 24,
+        headlineSmall: baseTextStyle.copyWith(
+          fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
         ),
-      ),
-
-      // Premium Card Theme
-      cardTheme: CardThemeData(
-        color: surface,
-        elevation: isDark ? 0 : 2, // Soft shadow in light, flat in dark
-        shadowColor: Colors.black.withValues(alpha: 0.05),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16), // Softer corners
-          side: isDark ? BorderSide(color: border, width: 1) : BorderSide.none,
-        ),
-      ),
-
-      // Modern Button Themes
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: primaryColor,
-          foregroundColor: Colors.white,
-          elevation: 4,
-          shadowColor: primaryColor.withValues(alpha: 0.4), // Colored shadow
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          textStyle: baseTextStyle.copyWith(
-            fontWeight: FontWeight.w600,
-            fontSize: 15,
-          ),
-        ),
-      ),
-
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: primaryColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          textStyle: baseTextStyle.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ),
-
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-
-      // Clean Input Fields
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: isDark ? darkSurfaceHighlight : Color(0xFFF9FAFB),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.transparent), // Cleaner look
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: primaryColor, width: 2),
-        ),
-        labelStyle: TextStyle(color: textSecondary),
-        hintStyle: TextStyle(color: textSecondary.withValues(alpha: 0.5)),
-      ),
-
-      // Refined Typography
-      textTheme: TextTheme(
-        headlineLarge: baseTextStyle.copyWith(
-          fontSize: 32,
-          fontWeight: FontWeight.bold,
-        ),
-        headlineMedium: baseTextStyle.copyWith(
-          fontSize: 28,
-          fontWeight: FontWeight.bold,
-        ),
         titleLarge: baseTextStyle.copyWith(
-          fontSize: 20,
+          fontSize: 19,
           fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
         ),
         titleMedium: baseTextStyle.copyWith(
           fontSize: 16,
           fontWeight: FontWeight.w600,
+          letterSpacing: -0.25,
         ),
-        bodyLarge: baseTextStyle.copyWith(fontSize: 16, height: 1.5),
+        titleSmall: baseTextStyle.copyWith(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.15,
+        ),
+        bodyLarge: baseTextStyle.copyWith(
+          fontSize: 16,
+          height: 1.55,
+          letterSpacing: -0.2,
+        ),
         bodyMedium: baseTextStyle.copyWith(
           fontSize: 14,
           color: textSecondary,
-          height: 1.5,
+          height: 1.48,
+          letterSpacing: -0.15,
         ),
         bodySmall: baseTextStyle.copyWith(
           fontSize: 12,
-          color: textSecondary.withValues(alpha: 0.7),
+          color: textSecondary.withValues(alpha: 0.8),
+          letterSpacing: -0.08,
         ),
       ),
 
-      dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.09)
+            : Colors.black.withValues(alpha: 0.08),
+        thickness: 0.5,
+        space: 1,
+      ),
 
-      iconTheme: IconThemeData(color: textSecondary, size: 22),
+      iconTheme: IconThemeData(color: textSecondary, size: 21),
     );
   }
 
   // Backward compatibility
   static ThemeData get lightTheme =>
-      getTheme(mode: ThemeMode.light, color: AppThemeColor.indigo);
+      getTheme(mode: ThemeMode.light, color: AppThemeColor.blue);
   static ThemeData get darkTheme =>
-      getTheme(mode: ThemeMode.dark, color: AppThemeColor.indigo);
+      getTheme(mode: ThemeMode.dark, color: AppThemeColor.blue);
 }
