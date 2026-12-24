@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connected_notebook/features/calendar/presentation/calendar_screen.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
@@ -31,6 +32,10 @@ class _CalendarTestSearch implements SearchService {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('CalendarScreen opens empty day sheet without LocaleDataException',
       (tester) async {
     final provider = NoteProvider(

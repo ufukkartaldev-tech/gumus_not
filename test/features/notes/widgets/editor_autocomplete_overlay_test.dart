@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 import 'package:connected_notebook/features/notes/services/advanced_search_service.dart';
@@ -139,6 +140,10 @@ void main() {
   });
 
   group('EditorZenCanvas autocomplete widget integration', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
     testWidgets('shows wikilink popup on [[ and completes with Enter, and # with Tab',
         (tester) async {
       final repo = MockNoteRepository();
