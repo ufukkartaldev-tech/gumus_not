@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 
 class OutlineHeading {
   const OutlineHeading({
@@ -77,17 +78,19 @@ class EditorOutlinePanel extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final headings = extractHeadings(content);
 
-    return Container(
-      width: 240,
-      decoration: BoxDecoration(
-        color: theme.cardTheme.color ?? theme.colorScheme.surface,
-        border: Border(
-          left: BorderSide(
-            color: theme.dividerColor.withValues(alpha: isDark ? 0.16 : 0.22),
-          ),
+    return AppleGlass(
+      borderRadius: BorderRadius.zero,
+      border: Border(
+        left: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.07),
+          width: 0.5,
         ),
       ),
-      child: Column(
+      child: SizedBox(
+        width: 240,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
@@ -173,6 +176,7 @@ class EditorOutlinePanel extends StatelessWidget {
                   ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 import 'package:connected_notebook/core/utils/turkish_text_utils.dart';
 import 'package:connected_notebook/features/notes/widgets/markdown_live_controller.dart';
 
@@ -207,19 +208,18 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
           widget.contentFocusNode.requestFocus();
         },
       },
-      child: Material(
-        elevation: 8,
-        borderRadius: BorderRadius.circular(14),
-        color: theme.cardTheme.color ?? theme.colorScheme.surface,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 340),
-          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: theme.dividerColor.withValues(alpha: isDark ? 0.22 : 0.3),
-            ),
+      child: AppleGlass(
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.10),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
           ),
+        ],
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 348),
+          padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -243,11 +243,17 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
                       focusNode: _findFocusNode,
                       onChanged: (_) => _recomputeMatches(selectMatch: true),
                       onSubmitted: (_) => _nextMatch(),
-                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurface,
+                      ),
                       decoration: const InputDecoration(
+                        filled: false,
                         hintText: 'Not içinde bul...',
                         isDense: true,
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
                         contentPadding: EdgeInsets.symmetric(vertical: 6),
                       ),
                     ),
@@ -257,6 +263,7 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -285,7 +292,13 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
                 ],
               ),
               if (_showReplace) ...[
-                const SizedBox(height: 6),
+                Divider(
+                  height: 6,
+                  thickness: 0.5,
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.07),
+                ),
                 Row(
                   children: [
                     const SizedBox(width: 36),
@@ -293,12 +306,17 @@ class _EditorFindReplaceBarState extends State<EditorFindReplaceBar> {
                       child: TextField(
                         controller: _replaceController,
                         onSubmitted: (_) => _replaceCurrent(),
-                        style:
-                            theme.textTheme.bodySmall?.copyWith(fontSize: 13),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          color: theme.colorScheme.onSurface,
+                        ),
                         decoration: const InputDecoration(
+                          filled: false,
                           hintText: 'Bununla değiştir...',
                           isDense: true,
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
                           contentPadding: EdgeInsets.symmetric(vertical: 6),
                         ),
                       ),

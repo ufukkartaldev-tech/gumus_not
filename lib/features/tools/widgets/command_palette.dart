@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 import 'package:connected_notebook/core/theme/theme_provider.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
@@ -589,54 +591,52 @@ class _CommandPaletteState extends State<CommandPalette> {
       child: Align(
         alignment: Alignment.topCenter,
         child: Container(
-          margin: const EdgeInsets.only(top: 70, left: 16, right: 16),
-          width: 640,
+          margin: const EdgeInsets.only(top: 72, left: 16, right: 16),
+          width: 620,
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.72,
           ),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF18181B) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark
-                  ? theme.colorScheme.primary.withValues(alpha: 0.25)
-                  : theme.dividerColor.withValues(alpha: 0.5),
-              width: 1,
-            ),
+          child: AppleGlass(
+            borderRadius: BorderRadius.circular(18),
+            blurSigma: 28,
+            lightOpacity: 0.90,
+            darkOpacity: 0.86,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.2),
-                blurRadius: 36,
-                offset: const Offset(0, 16),
-                spreadRadius: 2,
+                color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.16),
+                blurRadius: 42,
+                offset: const Offset(0, 18),
               ),
             ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 1. Raycast Search Input Header
-                _buildSearchHeader(theme, isDark),
-
-                // 2. Category Filter Pills
-                _buildCategoryPills(theme, isDark),
-
-                const Divider(height: 1, thickness: 1),
-
-                // 3. Results List
-                Expanded(
-                  child: items.isEmpty
-                      ? _buildEmptyState(theme)
-                      : _buildResultsList(items, theme, isDark),
-                ),
-
-                const Divider(height: 1, thickness: 1),
-
-                // 4. Linear Style Shortcut Footer
-                _buildFooterBar(items.length, theme, isDark),
-              ],
+            child: Material(
+              color: Colors.transparent,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildSearchHeader(theme, isDark),
+                  _buildCategoryPills(theme, isDark),
+                  Divider(
+                    height: 0.5,
+                    thickness: 0.5,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.07),
+                  ),
+                  Expanded(
+                    child: items.isEmpty
+                        ? _buildEmptyState(theme)
+                        : _buildResultsList(items, theme, isDark),
+                  ),
+                  Divider(
+                    height: 0.5,
+                    thickness: 0.5,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.07),
+                  ),
+                  _buildFooterBar(items.length, theme, isDark),
+                ],
+              ),
             ),
           ),
         ),
@@ -646,13 +646,13 @@ class _CommandPaletteState extends State<CommandPalette> {
 
   Widget _buildSearchHeader(ThemeData theme, bool isDark) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 16, 12),
+      padding: const EdgeInsets.fromLTRB(18, 15, 16, 12),
       child: Row(
         children: [
           Icon(
-            Icons.search_rounded,
-            color: theme.colorScheme.primary,
-            size: 22,
+            CupertinoIcons.search,
+            color: theme.colorScheme.onSurfaceVariant,
+            size: 21,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -660,17 +660,26 @@ class _CommandPaletteState extends State<CommandPalette> {
               controller: _searchController,
               focusNode: _inputFocusNode,
               decoration: InputDecoration(
-                hintText: 'Bir komut yazın veya not arayın...',
+                filled: false,
+                hintText: 'Spotlight ile komut çalıştır veya not ara...',
                 hintStyle: TextStyle(
-                  color: theme.disabledColor,
-                  fontSize: 16,
+                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+                  fontSize: 17,
                   fontWeight: FontWeight.w400,
+                  letterSpacing: -0.25,
                 ),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
               ),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -0.25,
+                color: theme.colorScheme.onSurface,
+              ),
               onChanged: (value) {
                 setState(() {
                   _query = value;
@@ -681,7 +690,11 @@ class _CommandPaletteState extends State<CommandPalette> {
           ),
           if (_query.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.close_rounded, size: 18),
+              icon: Icon(
+                CupertinoIcons.clear_circled_solid,
+                size: 17,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               onPressed: () {
                 _searchController.clear();
                 setState(() {
@@ -690,9 +703,7 @@ class _CommandPaletteState extends State<CommandPalette> {
                 });
               },
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              splashRadius: 16,
-              color: theme.disabledColor,
+              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
             ),
           const SizedBox(width: 6),
           Container(
@@ -700,19 +711,15 @@ class _CommandPaletteState extends State<CommandPalette> {
             decoration: BoxDecoration(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(
-                color: theme.dividerColor.withValues(alpha: 0.3),
-              ),
+                  : Colors.black.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              'ESC',
+              'esc',
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.bold,
-                color: theme.disabledColor,
-                letterSpacing: 0.5,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),

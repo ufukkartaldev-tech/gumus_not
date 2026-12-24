@@ -1,10 +1,14 @@
+import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+/// Authentic Apple iOS / macOS Spotlight inset search field (`tertiarySystemFill`).
 class CustomSearchBar extends StatefulWidget {
   final String hintText;
   final ValueChanged<String> onChanged;
   final VoidCallback? onClear;
   final TextEditingController? controller;
+  final bool compact;
 
   const CustomSearchBar({
     super.key,
@@ -12,6 +16,7 @@ class CustomSearchBar extends StatefulWidget {
     required this.onChanged,
     this.onClear,
     this.controller,
+    this.compact = false,
   });
 
   @override
@@ -33,6 +38,7 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
 
   @override
   void dispose() {
+    _controller.removeListener(_onTextChanged);
     if (widget.controller == null) {
       _controller.dispose();
     }
@@ -51,61 +57,84 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    // Premium, slightly translucent search bar
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final fillColor = isDark
+        ? const Color(0xFF767680).withValues(alpha: 0.24)
+        : const Color(0xFF767680).withValues(alpha: 0.12);
+    final radius = widget.compact ? 9.5 : 12.0;
+
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOut,
+      margin: widget.compact
+          ? EdgeInsets.zero
+          : const EdgeInsets.fromLTRB(16, 6, 16, 8),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(20),
+        color: fillColor,
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: _isFocused 
-              ? Theme.of(context).primaryColor 
-              : Colors.grey.withValues(alpha: 0.2),
-          width: _isFocused ? 2 : 1,
+          color: _isFocused
+              ? theme.colorScheme.primary.withValues(alpha: 0.75)
+              : Colors.transparent,
+          width: 1.4,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: _isFocused ? 0.08 : 0.03),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Focus(
         onFocusChange: (focused) => setState(() => _isFocused = focused),
         child: TextField(
           controller: _controller,
+          style: TextStyle(
+            fontSize: widget.compact ? 13 : 15,
+            letterSpacing: -0.2,
+            color: theme.colorScheme.onSurface,
+          ),
           decoration: InputDecoration(
+            filled: false,
+            isDense: true,
             hintText: widget.hintText,
-            hintStyle: TextStyle(color: Colors.grey.shade500),
+            hintStyle: TextStyle(
+              fontSize: widget.compact ? 13 : 15,
+              letterSpacing: -0.15,
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+            ),
             prefixIcon: Icon(
-              Icons.search_rounded,
-              color: _isFocused 
-                  ? Theme.of(context).primaryColor 
-                  : Colors.grey.shade400,
+              CupertinoIcons.search,
+              size: widget.compact ? 15.5 : 17.5,
+              color: _isFocused
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+            ),
+            prefixIconConstraints: BoxConstraints(
+              minWidth: widget.compact ? 32 : 38,
+              minHeight: widget.compact ? 30 : 36,
             ),
             suffixIcon: _hasText
-                ? IconButton(
-                    icon: Icon(
-                      Icons.clear_rounded,
-                      color: Colors.grey.shade400,
-                    ),
-                    onPressed: () {
+                ? GestureDetector(
+                    onTap: () {
                       _controller.clear();
                       widget.onClear?.call();
                     },
+                    child: Icon(
+                      CupertinoIcons.clear_circled_solid,
+                      size: widget.compact ? 15 : 17,
+                      color: theme.colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.65),
+                    ),
                   )
                 : null,
+            suffixIconConstraints: BoxConstraints(
+              minWidth: widget.compact ? 30 : 36,
+              minHeight: widget.compact ? 30 : 36,
+            ),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 16,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: widget.compact ? 8 : 10,
             ),
           ),
-          style: Theme.of(context).textTheme.bodyLarge,
         ),
       ),
     );
@@ -131,7 +160,8 @@ class CustomFloatingActionButton extends StatefulWidget {
   });
 
   @override
-  State<CustomFloatingActionButton> createState() => _CustomFloatingActionButtonState();
+  State<CustomFloatingActionButton> createState() =>
+      _CustomFloatingActionButtonState();
 }
 
 class _CustomFloatingActionButtonState extends State<CustomFloatingActionButton>
@@ -139,21 +169,22 @@ class _CustomFloatingActionButtonState extends State<CustomFloatingActionButton>
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
 
-  // ... (initState, dispose, _handlePress same as before)
   @override
   void initState() {
     super.initState();
     _animationController = AnimationController(
-      duration: const Duration(milliseconds: 150),
+      duration: const Duration(milliseconds: 140),
       vsync: this,
     );
     _scaleAnimation = Tween<double>(
       begin: 1.0,
-      end: 0.95,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
+      end: 0.94,
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
   }
 
   @override
@@ -164,24 +195,35 @@ class _CustomFloatingActionButtonState extends State<CustomFloatingActionButton>
 
   void _handlePress() {
     _animationController.forward().then((_) {
-      _animationController.reverse();
+      if (mounted) _animationController.reverse();
     });
     widget.onPressed();
   }
 
   void _handleLongPress() {
-     if (widget.onLongPress != null) {
-        _animationController.forward().then((_) {
-          _animationController.reverse();
-        });
-        widget.onLongPress!();
-     }
+    if (widget.onLongPress != null) {
+      _animationController.forward().then((_) {
+        if (mounted) _animationController.reverse();
+      });
+      widget.onLongPress!();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     return Container(
-      margin: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(right: 4, bottom: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: primary.withValues(alpha: 0.30),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: GestureDetector(
         onLongPress: _handleLongPress,
         child: ScaleTransition(
@@ -190,27 +232,33 @@ class _CustomFloatingActionButtonState extends State<CustomFloatingActionButton>
               ? FloatingActionButton.extended(
                   onPressed: _handlePress,
                   tooltip: widget.tooltip,
-                  backgroundColor: Theme.of(context).primaryColor,
+                  backgroundColor: primary,
                   foregroundColor: Colors.white,
-                  elevation: 4,
-                  highlightElevation: 8,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                  elevation: 0,
+                  highlightElevation: 0,
+                  shape: const StadiumBorder(),
+                  label: DefaultTextStyle.merge(
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                      fontSize: 14.5,
+                    ),
+                    child: widget.label!,
                   ),
-                  label: widget.label!,
-                  icon: widget.icon ?? widget.child ?? const Icon(Icons.add_rounded),
+                  icon: widget.icon ??
+                      widget.child ??
+                      const Icon(CupertinoIcons.square_pencil, size: 19),
                 )
               : FloatingActionButton(
                   onPressed: _handlePress,
                   tooltip: widget.tooltip,
-                  backgroundColor: Theme.of(context).primaryColor,
+                  backgroundColor: primary,
                   foregroundColor: Colors.white,
-                  elevation: 4,
-                  highlightElevation: 8,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: widget.child ?? const Icon(Icons.add_rounded, size: 28),
+                  elevation: 0,
+                  highlightElevation: 0,
+                  shape: const CircleBorder(),
+                  child: widget.child ??
+                      const Icon(CupertinoIcons.square_pencil, size: 22),
                 ),
         ),
       ),
@@ -218,6 +266,7 @@ class _CustomFloatingActionButtonState extends State<CustomFloatingActionButton>
   }
 }
 
+/// Frosted-glass Cupertino navigation bar with hairline bottom divider.
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final List<Widget>? actions;
@@ -233,53 +282,73 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 10);
+  Size get preferredSize => const Size.fromHeight(54);
 
   @override
   Widget build(BuildContext context) {
-    // Glassmorphism effect
-    return ClipRRect(
-      child: Container(
-        padding: const EdgeInsets.only(top: 8, bottom: 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          border: Border(
-            bottom: BorderSide(
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
-              width: 1,
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final barColor = (isDark ? const Color(0xFF161618) : Colors.white)
+        .withValues(alpha: 0.84);
+
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Container(
+          decoration: BoxDecoration(
+            color: barColor,
+            border: Border(
+              bottom: BorderSide(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.07),
+                width: 0.5,
+              ),
             ),
           ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                if (showBackButton)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: IconButton(
-                      onPressed: onBackPressed ?? () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      splashRadius: 24,
+          child: SafeArea(
+            bottom: false,
+            child: SizedBox(
+              height: 52,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  children: [
+                    if (showBackButton)
+                      IconButton(
+                        onPressed:
+                            onBackPressed ?? () => Navigator.of(context).pop(),
+                        icon: Icon(
+                          CupertinoIcons.chevron_back,
+                          size: 21,
+                          color: theme.colorScheme.primary,
+                        ),
+                        tooltip: 'Geri',
+                      ),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: showBackButton ? 2 : 6),
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 15,
+                            letterSpacing: -0.25,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
+                    if (actions != null)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(children: actions!),
+                      ),
+                  ],
                 ),
-                if (actions != null)
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: actions!),
-                  ),
-              ],
+              ),
             ),
           ),
         ),

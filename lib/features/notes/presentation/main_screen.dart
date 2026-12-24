@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 import 'package:connected_notebook/features/notes/presentation/note_list_screen.dart';
 import 'package:connected_notebook/features/graph/presentation/graph_view_screen.dart';
 import 'package:connected_notebook/shared/utils/sharing_service.dart';
@@ -24,7 +26,6 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
-    // Paylaşım servisini başlat
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _sharingService.initialize(context);
 
@@ -52,8 +53,6 @@ class _MainScreenState extends State<MainScreen> {
     final noteList = NoteListScreen(key: _noteListKey);
 
     if (isDesktop) {
-      // Masaüstünde alt bar tamamen kaldırılır; 3 panelli çalışma alanı ve
-      // Ctrl+K komut paleti doğrudan NoteListScreen tarafından yönetilir.
       return Scaffold(
         body: noteList,
       );
@@ -70,30 +69,35 @@ class _MainScreenState extends State<MainScreen> {
         ],
       ),
       bottomNavigationBar: SafeArea(
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          decoration: BoxDecoration(
-            color: theme.cardTheme.color ?? theme.cardColor,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
-              width: 1,
-            ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
+          child: AppleGlass(
+            borderRadius: BorderRadius.circular(28),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
-                blurRadius: 20,
-                offset: const Offset(0, 4),
+                color: Colors.black.withValues(alpha: isDark ? 0.32 : 0.07),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
               ),
             ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(0, Icons.article_outlined, 'Notlar'),
-              _buildNavItem(1, Icons.hub_outlined, 'Zihin Haritası'),
-            ],
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildNavItem(
+                  0,
+                  CupertinoIcons.doc_text,
+                  CupertinoIcons.doc_text_fill,
+                  'Notlar',
+                ),
+                _buildNavItem(
+                  1,
+                  CupertinoIcons.sparkles,
+                  CupertinoIcons.sparkles,
+                  'Zihin Haritası',
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -113,60 +117,62 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, String label) {
+  Widget _buildNavItem(
+    int index,
+    IconData icon,
+    IconData activeIcon,
+    String label,
+  ) {
     final isSelected = _selectedIndex == index;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final activeColor = theme.colorScheme.primary;
 
     return Expanded(
-      child: InkWell(
-        onTap: () => setState(() {
-          _selectedIndex = index;
-          if (index == 1) _hasVisitedGraph = true;
-        }),
-        borderRadius: BorderRadius.circular(20),
-        highlightColor: Colors.transparent,
-        splashColor: theme.primaryColor.withValues(alpha: 0.08),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() {
+            _selectedIndex = index;
+            if (index == 1) _hasVisitedGraph = true;
+          });
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? activeColor.withValues(alpha: isDark ? 0.18 : 0.11)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Active indicator background or dot
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeInOut,
-                    width: isSelected ? 42 : 0,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? theme.primaryColor.withValues(alpha: isDark ? 0.16 : 0.08)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                  ),
-                  Icon(
-                    icon,
-                    color: isSelected
-                        ? theme.primaryColor
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    size: 20,
-                  ),
-                ],
+              Icon(
+                isSelected ? activeIcon : icon,
+                color: isSelected
+                    ? activeColor
+                    : theme.colorScheme.onSurfaceVariant,
+                size: 19,
               ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? theme.primaryColor
-                      : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  letterSpacing: -0.2,
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected
+                        ? activeColor
+                        : theme.colorScheme.onSurfaceVariant,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
             ],

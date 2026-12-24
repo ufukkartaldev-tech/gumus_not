@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 
+/// Apple Health / Screen Time inspired 2x2 Bento summary widgets.
 class DashboardStats extends StatelessWidget {
   final List<Note> notes;
 
@@ -8,20 +10,16 @@ class DashboardStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalNotes = notes.length;
-    final readableNotes = notes.where((n) => !n.isEncrypted);
-    // Basit bir regex ile kelime sayımı (boşluklara göre)
+    final activeNotes = notes.where((n) => !n.tags.contains('cop')).toList();
+    final totalNotes = activeNotes.length;
+    final readableNotes = activeNotes.where((n) => !n.isEncrypted);
+    final wordRegex = RegExp(r'[\p{L}\p{N}_]+', unicode: true);
     final totalWords = readableNotes.fold<int>(
       0,
-      (prev, note) =>
-          prev +
-          (note.content.trim().isEmpty
-              ? 0
-              : note.content.trim().split(RegExp(r'\s+')).length),
+      (prev, note) => prev + wordRegex.allMatches(note.content).length,
     );
-    final encryptedNotes = notes.where((n) => n.isEncrypted).length;
-    
-    // Bağlantı sayısı: [[link]] formatındaki her şeyi sayar
+    final encryptedNotes = activeNotes.where((n) => n.isEncrypted).length;
+
     final linkRegex = RegExp(r'\[\[.*?\]\]');
     final totalLinks = readableNotes.fold<int>(
       0,
@@ -29,22 +27,54 @@ class DashboardStats extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
       child: Column(
         children: [
           Row(
             children: [
-              Expanded(child: _buildStatCard(context, 'Notlar', '$totalNotes', Icons.description, Colors.blue)),
-              const SizedBox(width: 12),
-              Expanded(child: _buildStatCard(context, 'Kelimeler', _formatNumber(totalWords), Icons.text_fields, Colors.green)),
+              Expanded(
+                child: _buildStatCard(
+                  context,
+                  'Notlar',
+                  '$totalNotes',
+                  CupertinoIcons.doc_text_fill,
+                  const Color(0xFF007AFF),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildStatCard(
+                  context,
+                  'Kelimeler',
+                  _formatNumber(totalWords),
+                  CupertinoIcons.textformat,
+                  const Color(0xFF34C759),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: _buildStatCard(context, 'Bağlantılar', '$totalLinks', Icons.link, Colors.purple)),
-              const SizedBox(width: 12),
-              Expanded(child: _buildStatCard(context, 'Gizli Kasa', '$encryptedNotes', Icons.lock, Colors.orange)),
+              Expanded(
+                child: _buildStatCard(
+                  context,
+                  'Bağlantılar',
+                  '$totalLinks',
+                  CupertinoIcons.link,
+                  const Color(0xFF5856D6),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildStatCard(
+                  context,
+                  'Gizli Kasa',
+                  '$encryptedNotes',
+                  CupertinoIcons.lock_fill,
+                  const Color(0xFFFF9F0A),
+                ),
+              ),
             ],
           ),
         ],
@@ -58,68 +88,76 @@ class DashboardStats extends StatelessWidget {
     return '$num';
   }
 
-  Widget _buildStatCard(BuildContext context, String title, String value, IconData icon, Color color) {
+  Widget _buildStatCard(
+    BuildContext context,
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.08),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-          BoxShadow(
-            color: Theme.of(context).shadowColor.withValues(alpha: 0.05),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
-          ),
-        ],
-        border: Border.all(color: color.withValues(alpha: 0.15), width: 1.5),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Theme.of(context).cardColor,
-            Theme.of(context).cardColor.withValues(alpha: 0.9),
-          ],
+        color: theme.cardTheme.color ?? theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.black.withValues(alpha: 0.045),
+          width: 0.5,
         ),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.028),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 26,
+                height: 26,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  color: color.withValues(alpha: isDark ? 0.20 : 0.12),
+                  shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 20, color: color),
+                child: Icon(icon, size: 13.5, color: color),
               ),
-              // Opsiyonel: Artış ikonu vs. eklenebilir
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.15,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             value,
             style: TextStyle(
               fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.8),
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: theme.colorScheme.onSurface,
+              letterSpacing: -0.7,
             ),
           ),
         ],

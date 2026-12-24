@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 import 'package:connected_notebook/features/ai/presentation/ai_settings_screen.dart';
 import 'package:connected_notebook/features/ai/providers/ai_provider.dart';
 import 'package:connected_notebook/features/ai/models/ai_exception.dart';
@@ -82,121 +84,164 @@ class EditorAiSheet {
         final theme = Theme.of(sheetContext);
         final isDark = theme.brightness == Brightness.dark;
         return Container(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1F24) : Colors.white,
+            color: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  '✨ Yapay Zeka Asistanı',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                const AppleSheetGrabber(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFF007AFF),
+                            Color(0xFFAF52DE),
+                            Color(0xFFFF2D55),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Icon(
+                        CupertinoIcons.sparkles,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    const Text(
+                      'Yapay Zeka Asistanı',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    color: const Color(0xFFAF52DE)
+                        .withValues(alpha: isDark ? 0.18 : 0.10),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
                     selectedText.isNotEmpty
-                        ? 'Hedef: Seçili Metin (${selectedText.length} karakter)'
-                        : 'Hedef: Tüm Not (${targetText.length} karakter)',
-                    style: TextStyle(
+                        ? 'Seçili Metin · ${selectedText.length} karakter'
+                        : 'Tüm Not · ${targetText.length} karakter',
+                    style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.primary,
+                      color: Color(0xFFAF52DE),
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 16, bottom: 4),
-                    child: Text(
-                      'YAZI & NOT ARAÇLARI',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(height: 16),
+                AppleGroupedSection(
+                  header: 'Yazı & Not Araçları',
+                  children: [
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.text_alignleft,
+                        color: Color(0xFF007AFF),
                       ),
-                    ),
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.summarize_rounded, color: Colors.blue),
-                  title: Text(selectedText.isNotEmpty ? 'Seçimi Özetle' : 'Notu Özetle'),
-                  subtitle: const Text('Ana noktaları kısa ve net biçimde çıkar'),
-                  onTap: () => Navigator.pop(sheetContext, 'summary'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.spellcheck_rounded, color: Colors.green),
-                  title: const Text('Yazımı & İmlayı Düzelt'),
-                  subtitle: const Text('Anlamı koruyarak akıcı ve hatasız hale getir'),
-                  onTap: () => Navigator.pop(sheetContext, 'proofread'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.format_list_bulleted_rounded, color: Colors.amber),
-                  title: const Text('Madde İşaretlerine Dönüştür'),
-                  subtitle: const Text('Metni düzenli ve okunaklı maddelere ayır'),
-                  onTap: () => Navigator.pop(sheetContext, 'bulletize'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.edit_note_rounded, color: Colors.purple),
-                  title: const Text('Devamını Yaz & Genişlet'),
-                  subtitle: const Text('Mevcut bağlama uygun devam paragrafı üret'),
-                  onTap: () => Navigator.pop(sheetContext, 'continue_writing'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.local_offer_rounded, color: Colors.orange),
-                  title: const Text('Etiket Öner'),
-                  onTap: () => Navigator.pop(sheetContext, 'tags'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.terminal_rounded, color: Colors.deepPurple),
-                  title: const Text('Özel Komut Çalıştır (Serbest Prompt)'),
-                  subtitle: const Text('Çeviri, soru-cevap, tablo veya özel talimat ver'),
-                  onTap: () => Navigator.pop(sheetContext, 'custom_prompt'),
-                ),
-                const Divider(),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 16, top: 4, bottom: 4),
-                    child: Text(
-                      'GELİŞTİRİCİ ARAÇLARI',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: theme.colorScheme.onSurfaceVariant,
+                      title: Text(
+                        selectedText.isNotEmpty
+                            ? 'Seçimi Özetle'
+                            : 'Notu Özetle',
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
                       ),
+                      subtitle: const Text('Ana noktaları kısa ve net biçimde çıkar', style: TextStyle(fontSize: 12)),
+                      onTap: () => Navigator.pop(sheetContext, 'summary'),
                     ),
-                  ),
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.checkmark_seal_fill,
+                        color: Color(0xFF34C759),
+                      ),
+                      title: const Text('Yazımı & İmlayı Düzelt', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                      subtitle: const Text('Anlamı koruyarak akıcı ve hatasız hale getir', style: TextStyle(fontSize: 12)),
+                      onTap: () => Navigator.pop(sheetContext, 'proofread'),
+                    ),
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.list_bullet,
+                        color: Color(0xFFFF9F0A),
+                      ),
+                      title: const Text('Madde İşaretlerine Dönüştür', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                      subtitle: const Text('Metni düzenli ve okunaklı maddelere ayır', style: TextStyle(fontSize: 12)),
+                      onTap: () => Navigator.pop(sheetContext, 'bulletize'),
+                    ),
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.pencil_outline,
+                        color: Color(0xFFAF52DE),
+                      ),
+                      title: const Text('Devamını Yaz & Genişlet', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                      subtitle: const Text('Mevcut bağlama uygun devam paragrafı üret', style: TextStyle(fontSize: 12)),
+                      onTap: () => Navigator.pop(sheetContext, 'continue_writing'),
+                    ),
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.tag_fill,
+                        color: Color(0xFFFF9500),
+                      ),
+                      title: const Text('Etiket Öner', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                      onTap: () => Navigator.pop(sheetContext, 'tags'),
+                    ),
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.sparkles,
+                        color: Color(0xFF5856D6),
+                      ),
+                      title: const Text('Özel Komut Çalıştır', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                      subtitle: const Text('Çeviri, soru-cevap, tablo veya özel talimat ver', style: TextStyle(fontSize: 12)),
+                      onTap: () => Navigator.pop(sheetContext, 'custom_prompt'),
+                    ),
+                  ],
                 ),
-                ListTile(
-                  leading: const Icon(Icons.code_rounded, color: Colors.teal),
-                  title: const Text('Kodu Açıkla & Analiz Et'),
-                  subtitle: const Text('Adım adım çalışma mantığı, Big-O ve uç durumlar'),
-                  onTap: () => Navigator.pop(sheetContext, 'explain_code'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.auto_fix_high_rounded, color: Colors.indigo),
-                  title: const Text('Kodu Refactor Et & İyileştir'),
-                  subtitle: const Text('Clean Code, SOLID ve performans optimizasyonu'),
-                  onTap: () => Navigator.pop(sheetContext, 'refactor_code'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.description_outlined, color: Colors.cyan),
-                  title: const Text('Teknik Dokümantasyon Üret'),
-                  subtitle: const Text('Parametreler, dönüş tipleri ve kullanım örneği'),
-                  onTap: () => Navigator.pop(sheetContext, 'generate_docs'),
+                const SizedBox(height: 16),
+                AppleGroupedSection(
+                  header: 'Geliştirici Araçları',
+                  children: [
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.chevron_left_slash_chevron_right,
+                        color: Color(0xFF30B0C7),
+                      ),
+                      title: const Text('Kodu Açıkla & Analiz Et', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                      subtitle: const Text('Adım adım çalışma mantığı, Big-O ve uç durumlar', style: TextStyle(fontSize: 12)),
+                      onTap: () => Navigator.pop(sheetContext, 'explain_code'),
+                    ),
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.wand_stars,
+                        color: Color(0xFF5856D6),
+                      ),
+                      title: const Text('Kodu Refactor Et & İyileştir', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                      subtitle: const Text('Clean Code, SOLID ve performans optimizasyonu', style: TextStyle(fontSize: 12)),
+                      onTap: () => Navigator.pop(sheetContext, 'refactor_code'),
+                    ),
+                    ListTile(
+                      leading: const AppleSettingsIconBadge(
+                        icon: CupertinoIcons.doc_text_fill,
+                        color: Color(0xFF007AFF),
+                      ),
+                      title: const Text('Teknik Dokümantasyon Üret', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                      subtitle: const Text('Parametreler, dönüş tipleri ve kullanım örneği', style: TextStyle(fontSize: 12)),
+                      onTap: () => Navigator.pop(sheetContext, 'generate_docs'),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
@@ -9,107 +10,113 @@ class TagCloudWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<NoteProvider>(
       builder: (context, noteProvider, child) {
-        final tagFrequency = noteProvider.getTagFrequency();
+        final tagFrequency = Map<String, int>.from(noteProvider.getTagFrequency())
+          ..remove('arsiv')
+          ..remove(NoteProvider.trashTag);
 
         if (tagFrequency.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'Henüz etiket bulunmuyor',
-              style: TextStyle(
-                color: Theme.of(context).disabledColor,
-                fontSize: 14,
-              ),
-            ),
-          );
+          return const SizedBox.shrink();
         }
 
-        // Sort tags by frequency
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final primary = theme.colorScheme.primary;
+
         final sortedTags = tagFrequency.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
 
         return Container(
           padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: theme.cardTheme.color ?? theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.07)
+                  : Colors.black.withValues(alpha: 0.045),
+              width: 0.5,
+            ),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.025),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Icon(
-                    Icons.tag_rounded,
-                    size: 20,
-                    color: Theme.of(context).primaryColor,
+                    CupertinoIcons.number,
+                    size: 16,
+                    color: primary,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'Etiket Bulutu',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
                   Text(
                     '${sortedTags.length} etiket',
                     style: TextStyle(
-                      color: Theme.of(context).disabledColor,
+                      color: theme.colorScheme.onSurfaceVariant,
                       fontSize: 12,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 7,
+                runSpacing: 7,
                 children: sortedTags.map((entry) {
                   final tag = entry.key;
                   final count = entry.value;
                   final maxCount = sortedTags.first.value;
                   final minCount = sortedTags.last.value;
 
-                  // Calculate font size based on frequency
-                  double fontSize = 12;
+                  double ratio = 0.5;
                   if (maxCount != minCount) {
-                    final ratio = (count - minCount) / (maxCount - minCount);
-                    fontSize = 12 + (ratio * 8).toDouble(); // 12-20 font size range
-                  } else {
-                    fontSize = 14;
+                    ratio = (count - minCount) / (maxCount - minCount);
                   }
-
-                  // Calculate opacity based on frequency
-                  double opacity = 0.6;
-                  if (maxCount != minCount) {
-                    final ratio = (count - minCount) / (maxCount - minCount);
-                    opacity = 0.6 + (ratio * 0.4); // 0.6-1.0 opacity range
-                  } else {
-                    opacity = 0.8;
-                  }
+                  final fontSize = 12.0 + (ratio * 2.5);
 
                   return InkWell(
                     onTap: () {
-                      // Navigate to filtered view for this tag
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (context) => TagFilteredScreen(tag: tag),
                         ),
                       );
                     },
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(10),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+                        horizontal: 10,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Theme.of(context).primaryColor.withValues(alpha: opacity * 0.3),
+                        color: primary.withValues(
+                          alpha: isDark
+                              ? (0.12 + ratio * 0.12)
+                              : (0.07 + ratio * 0.08),
                         ),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -118,27 +125,21 @@ class TagCloudWidget extends StatelessWidget {
                             '#$tag',
                             style: TextStyle(
                               fontSize: fontSize,
-                              fontWeight: FontWeight.w500,
-                              color: Theme.of(context).primaryColor.withValues(alpha: opacity),
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.15,
+                              color: primary,
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).primaryColor.withValues(alpha: opacity * 0.2),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '$count',
-                              style: TextStyle(
-                                fontSize: fontSize * 0.7,
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).primaryColor.withValues(alpha: opacity),
-                              ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '$count',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: primary.withValues(alpha: 0.7),
                             ),
                           ),
                         ],
@@ -167,12 +168,10 @@ class TagFilteredScreen extends StatefulWidget {
 class _TagFilteredScreenState extends State<TagFilteredScreen> {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text('#${widget.tag}'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: Theme.of(context).textTheme.titleLarge?.color,
       ),
       body: Consumer<NoteProvider>(
         builder: (context, noteProvider, child) {
@@ -184,16 +183,16 @@ class _TagFilteredScreenState extends State<TagFilteredScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.label_off_rounded,
-                    size: 64,
-                    color: Theme.of(context).disabledColor,
+                    CupertinoIcons.tag,
+                    size: 52,
+                    color: theme.disabledColor,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Text(
                     'Bu etikete ait not bulunmuyor',
                     style: TextStyle(
-                      color: Theme.of(context).disabledColor,
-                      fontSize: 16,
+                      color: theme.disabledColor,
+                      fontSize: 15,
                     ),
                   ),
                 ],
@@ -209,22 +208,25 @@ class _TagFilteredScreenState extends State<TagFilteredScreen> {
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  title: Text(note.title),
+                  title: Text(
+                    note.title.isEmpty ? 'Başlıksız Not' : note.title,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   subtitle: Text(
                     note.excerpt,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: Text(
-                    '${note.tags.length} etiket',
-                    style: TextStyle(
-                      color: Theme.of(context).disabledColor,
-                      fontSize: 12,
-                    ),
+                  trailing: const Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: 16,
                   ),
                   onTap: () {
                     Navigator.of(context).pop();
-                    // Navigate to note editor if needed
+                    Navigator.of(context).pushNamed(
+                      '/note-editor',
+                      arguments: note,
+                    );
                   },
                 ),
               );

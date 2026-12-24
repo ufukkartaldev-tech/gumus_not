@@ -297,25 +297,27 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final horizontalPadding =
-        MediaQuery.of(context).size.width < 480 ? 16.0 : 28.0;
+        MediaQuery.of(context).size.width < 480 ? 18.0 : 36.0;
     final mood = EditorTagAndMoodSheet.findCurrentMood(widget.tags);
     final nonMoodTags =
         widget.tags.where((t) => !t.startsWith('mood:')).toList();
     final bodyStyle = theme.textTheme.bodyLarge?.copyWith(
-      height: 1.7,
+      height: 1.66,
       fontSize: 16.5,
-      letterSpacing: 0.1,
+      letterSpacing: -0.15,
+      color: theme.colorScheme.onSurface,
     );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Notion-like header: emoji icon + color picker
+        // Subtle editorial top controls: Emoji & Paper Tint
         Padding(
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            12,
+            16,
             horizontalPadding,
             0,
           ),
@@ -326,29 +328,31 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
                   onTap: widget.onShowEmojiPicker,
                   child: Text(
                     widget.emojiIcon!,
-                    style: const TextStyle(fontSize: 56),
+                    style: const TextStyle(fontSize: 48),
                   ),
                 ),
               if (widget.emojiIcon == null)
                 TextButton.icon(
                   onPressed: widget.onShowEmojiPicker,
-                  icon: const Icon(Icons.add_reaction_outlined, size: 18),
-                  label: const Text('İkon Ekle'),
+                  icon: const Icon(Icons.sentiment_satisfied_alt_rounded, size: 15),
+                  label: const Text('İkon Ekle', style: TextStyle(fontSize: 12.5)),
                   style: TextButton.styleFrom(
-                    foregroundColor: theme.disabledColor,
+                    foregroundColor:
+                        theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               TextButton.icon(
                 onPressed: widget.onShowColorPicker,
-                icon: const Icon(Icons.color_lens_outlined, size: 18),
-                label: const Text('Renk'),
+                icon: const Icon(Icons.palette_outlined, size: 15),
+                label: const Text('Renk', style: TextStyle(fontSize: 12.5)),
                 style: TextButton.styleFrom(
-                  foregroundColor: theme.disabledColor,
+                  foregroundColor:
+                      theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   minimumSize: Size.zero,
@@ -359,13 +363,13 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
           ),
         ),
 
-        // Title Field - Large H1 Notion-like header
+        // Title Field - Apple Notes / Pages crisp Display Header
         Padding(
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            8,
+            6,
             horizontalPadding,
-            4,
+            2,
           ),
           child: TextField(
             controller: widget.titleController,
@@ -374,24 +378,30 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
             textInputAction: TextInputAction.next,
             onSubmitted: (_) => widget.contentFocusNode.requestFocus(),
             style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontSize: 32,
-              letterSpacing: -0.6,
+              fontWeight: FontWeight.w700,
+              fontSize: 30,
+              letterSpacing: -0.7,
+              height: 1.2,
               color: theme.colorScheme.onSurface,
             ),
             decoration: InputDecoration(
+              filled: false,
               hintText: 'Başlıksız Not',
               hintStyle: TextStyle(
-                color: theme.disabledColor.withValues(alpha: 0.28),
-                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.32),
+                fontWeight: FontWeight.w700,
+                fontSize: 30,
+                letterSpacing: -0.7,
               ),
               border: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(vertical: 4),
             ),
           ),
         ),
 
-        // Subtle, integrated Metadata Strip (Mood & Tag chips)
+        // Subtle, integrated Metadata Strip (Mood & Tag capsule pills)
         Padding(
           padding: EdgeInsets.symmetric(
             horizontal: horizontalPadding,
@@ -401,29 +411,31 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                // Mood Chip
                 InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   onTap: widget.onShowTagSheet,
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(12),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.black.withValues(alpha: 0.04),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(mood ?? '😊',
-                            style: const TextStyle(fontSize: 14)),
+                        Text(
+                          mood ?? '😊',
+                          style: const TextStyle(fontSize: 13),
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           mood == null ? 'Mod ekle' : 'Mod',
                           style: TextStyle(
-                            fontSize: 12,
-                            color: theme.disabledColor,
+                            fontSize: 11.5,
+                            color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -431,22 +443,22 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
 
-                // Tags chips (frontmatter + live inline #hashtags)
                 ...nonMoodTags.map(
                   (tag) => Container(
                     margin: const EdgeInsets.only(right: 6),
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.09),
-                      borderRadius: BorderRadius.circular(10),
+                      color: theme.colorScheme.primary
+                          .withValues(alpha: isDark ? 0.16 : 0.09),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
                       '#$tag',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: theme.colorScheme.primary,
                       ),
@@ -472,25 +484,24 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
                               (tag) => Container(
                                 margin: const EdgeInsets.only(right: 6),
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2.5,
+                                  horizontal: 9,
+                                  vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
                                   color: Colors.transparent,
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: theme.colorScheme.primary
-                                        .withValues(alpha: 0.45),
-                                    width: 1,
+                                        .withValues(alpha: 0.35),
+                                    width: 0.8,
                                   ),
                                 ),
                                 child: Text(
                                   '#$tag',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w500,
-                                    color: theme.colorScheme.primary
-                                        .withValues(alpha: 0.9),
+                                    color: theme.colorScheme.primary,
                                   ),
                                 ),
                               ),
@@ -500,36 +511,32 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
                     },
                   ),
 
-                // Add Tag Chip
                 InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   onTap: widget.onShowTagSheet,
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: theme.dividerColor.withValues(alpha: 0.2),
-                        width: 0.8,
-                      ),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : Colors.black.withValues(alpha: 0.035),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.add_rounded,
-                          size: 14,
-                          color: theme.disabledColor,
+                          size: 13.5,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 2),
                         Text(
                           'Etiket',
                           style: TextStyle(
-                            fontSize: 12,
-                            color: theme.disabledColor,
+                            fontSize: 11.5,
+                            color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -544,7 +551,7 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
 
         const SizedBox(height: 10),
 
-        // The Smooth Continuous Canvas Body (No dividers, no boxes)
+        // Continuous Distraction-Free Paper Canvas Body
         if (widget.isLocked)
           Expanded(
             child: Center(
@@ -555,45 +562,51 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(20),
+                      width: 76,
+                      height: 76,
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                        color: const Color(0xFFFF9F0A)
+                            .withValues(alpha: isDark ? 0.16 : 0.12),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
+                      child: const Icon(
                         Icons.lock_rounded,
-                        size: 56,
-                        color: theme.colorScheme.primary,
+                        size: 36,
+                        color: Color(0xFFFF9F0A),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
                     Text(
                       'Bu Not Şifrelidir',
                       style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 21,
+                        letterSpacing: -0.45,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      'İçeriği görüntülemek ve düzenlemek için kasanın kilidini açın.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: Text(
+                        'İçeriği görüntülemek ve düzenlemek için kasanın kilidini açın.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    ElevatedButton.icon(
+                    const SizedBox(height: 22),
+                    FilledButton.icon(
                       onPressed: widget.onUnlockVault,
-                      icon: const Icon(Icons.lock_open_rounded),
+                      icon: const Icon(Icons.lock_open_rounded, size: 17),
                       label: const Text('Kasayı Aç'),
-                      style: ElevatedButton.styleFrom(
+                      style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 24,
                           vertical: 12,
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        shape: const StadiumBorder(),
                       ),
                     ),
                   ],
@@ -627,18 +640,22 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
                         expands: true,
                         style: bodyStyle,
                         cursorColor: theme.colorScheme.primary,
-                        cursorWidth: 2.2,
+                        cursorWidth: 2.0,
                         cursorRadius: const Radius.circular(2),
                         decoration: InputDecoration(
+                          filled: false,
                           hintText:
                               'Yazmaya başlayın... (/ komutlar, [[ bağlantı, # etiket)',
                           hintStyle: TextStyle(
-                            color: theme.disabledColor.withValues(alpha: 0.3),
-                            fontStyle: FontStyle.italic,
+                            color: theme.colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.4),
                             fontSize: 16,
+                            letterSpacing: -0.15,
                           ),
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.only(bottom: 48),
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.only(bottom: 72),
                         ),
                       ),
                     ),
@@ -659,7 +676,6 @@ class _EditorZenCanvasState extends State<EditorZenCanvas> {
             ),
           ),
 
-        // Backlinks Section
         EditorBacklinkSection(
           currentNoteId: widget.currentNote.id,
           currentTitle: widget.currentNote.title,

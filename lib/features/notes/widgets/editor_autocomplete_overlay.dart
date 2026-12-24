@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 
 enum AutocompleteTriggerKind { wikilink, tag, slash }
@@ -440,155 +441,168 @@ class EditorAutocompletePopup extends StatelessWidget {
       AutocompleteTriggerKind.slash => Icons.bolt_rounded,
     };
 
-    return Material(
-      elevation: 10,
-      borderRadius: BorderRadius.circular(12),
-      color: theme.cardTheme.color ?? theme.colorScheme.surface,
-      shadowColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.18),
-      child: Container(
-        width: popupWidth,
-        constraints: const BoxConstraints(maxHeight: maxPopupHeight),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: theme.dividerColor.withValues(alpha: isDark ? 0.22 : 0.3),
+    return SizedBox(
+      width: popupWidth,
+      child: AppleGlass(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-              child: Row(
-                children: [
-                  Icon(
-                    headerIcon,
-                    size: 14,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      headerTitle,
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: maxPopupHeight),
+          child: Material(
+            color: Colors.transparent,
+            child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      headerIcon,
+                      size: 14,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        headerTitle,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.1,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '↵ / Tab',
                       style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurfaceVariant
+                            .withValues(alpha: 0.7),
                       ),
                     ),
-                  ),
-                  Text(
-                    '↵/Tab',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurfaceVariant
-                          .withValues(alpha: 0.75),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Divider(
-              height: 1,
-              color: theme.dividerColor.withValues(alpha: isDark ? 0.15 : 0.2),
-            ),
-            Flexible(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                shrinkWrap: true,
-                itemCount: suggestions.length,
-                itemBuilder: (context, index) {
-                  final item = suggestions[index];
-                  final isSelected = index == selectedIndex;
+              Divider(
+                height: 0.5,
+                thickness: 0.5,
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.07),
+              ),
+              Flexible(
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(5),
+                  shrinkWrap: true,
+                  itemCount: suggestions.length,
+                  itemBuilder: (context, index) {
+                    final item = suggestions[index];
+                    final isSelected = index == selectedIndex;
 
-                  return InkWell(
-                    onTap: () => onSelect(item),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      color: isSelected
-                          ? theme.colorScheme.primary
-                              .withValues(alpha: isDark ? 0.22 : 0.12)
-                          : Colors.transparent,
-                      child: Row(
-                        children: [
-                          if (item.emoji != null && item.emoji!.isNotEmpty)
-                            Text(
-                              item.emoji!,
-                              style: const TextStyle(fontSize: 15),
-                            )
-                          else
-                            Icon(
-                              item.icon ??
-                                  (kind == AutocompleteTriggerKind.wikilink
-                                      ? Icons.description_outlined
-                                      : Icons.label_outline_rounded),
-                              size: 16,
-                              color: isSelected
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.onSurfaceVariant,
-                            ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              item.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => onSelect(item),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? theme.colorScheme.primary
+                                  .withValues(alpha: isDark ? 0.24 : 0.12)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            if (item.emoji != null && item.emoji!.isNotEmpty)
+                              Text(
+                                item.emoji!,
+                                style: const TextStyle(fontSize: 15),
+                              )
+                            else
+                              Icon(
+                                item.icon ??
+                                    (kind == AutocompleteTriggerKind.wikilink
+                                        ? Icons.description_outlined
+                                        : Icons.label_outline_rounded),
+                                size: 16,
                                 color: isSelected
                                     ? theme.colorScheme.primary
-                                    : theme.colorScheme.onSurface,
+                                    : theme.colorScheme.onSurfaceVariant,
                               ),
-                            ),
-                          ),
-                          if (item.subtitle != null &&
-                              item.subtitle!.isNotEmpty)
-                            Container(
-                              margin: const EdgeInsets.only(left: 6),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.6),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
+                            const SizedBox(width: 8),
+                            Expanded(
                               child: Text(
-                                item.subtitle!,
+                                item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 10,
-                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 13,
+                                  letterSpacing: -0.15,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.onSurface,
                                 ),
                               ),
                             ),
-                          if (item.count != null)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                '${item.count}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurfaceVariant,
+                            if (item.subtitle != null &&
+                                item.subtitle!.isNotEmpty)
+                              Container(
+                                margin: const EdgeInsets.only(left: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.05),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  item.subtitle!,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                            if (item.count != null)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Text(
+                                  '${item.count}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          ),
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:connected_notebook/features/legal/services/terms_service.dart';
 import 'package:connected_notebook/features/legal/presentation/terms_screen.dart';
@@ -5,7 +6,7 @@ import 'package:connected_notebook/features/legal/presentation/privacy_screen.da
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
 import 'package:connected_notebook/features/notes/services/welcome_note_seeder.dart';
 
-/// İlk açılışta kullanıcının sözleşmeyi onaylamasını zorunlu kılan karşılama ekranı.
+/// Apple "Welcome to Notes" style first-launch onboarding and terms acceptance sheet.
 class TermsAcceptanceScreen extends StatefulWidget {
   final VoidCallback? onAccepted;
 
@@ -44,9 +45,6 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(isLockEnabled ? '/lock' : '/');
     } finally {
-      // The spinner must never outlive the operation: when an [onAccepted]
-      // callback keeps the screen alive, a stuck flag would leave the button
-      // spinning for the rest of the session.
       if (mounted) {
         setState(() => _isSubmitting = false);
       }
@@ -69,156 +67,177 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
 
     return PopScope(
-      canPop: false, // Sözleşme kabul edilmeden geri tuşuyla çıkılamaz
+      canPop: false,
       child: Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0A0A0C) : Colors.white,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
+              constraints: const BoxConstraints(maxWidth: 540),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Uygulama Rozeti & İkon
                     Center(
                       child: Container(
-                        width: 88,
-                        height: 88,
+                        width: 78,
+                        height: 78,
                         decoration: BoxDecoration(
-                          color: theme.primaryColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: theme.primaryColor.withValues(alpha: 0.25),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color.lerp(primary, Colors.white, 0.16)!,
+                              primary,
+                            ],
                           ),
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: primary.withValues(alpha: 0.25),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
                         ),
-                        child: Icon(
-                          Icons.auto_stories_rounded,
-                          size: 46,
-                          color: theme.primaryColor,
+                        child: const Icon(
+                          CupertinoIcons.doc_text_fill,
+                          size: 38,
+                          color: Colors.white,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
-
-                    // Başlık ve Açıklama
+                    const SizedBox(height: 22),
                     Text(
-                      'GümüşNot\'a Hoş Geldiniz',
+                      'GümüşNot\'a\nHoş Geldiniz',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 32,
+                        height: 1.15,
+                        letterSpacing: -0.8,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text(
-                      'Yerel, hızlı ve gizlilik odaklı not defterinize başlamadan önce temel ilkeleri ve kullanım şartlarını kısaca inceleyebilirsiniz.',
+                      'Yerel, hızlı ve gizlilik odaklı ikinci beyniniz.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.hintColor,
+                        fontSize: 15,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    const SizedBox(height: 32),
+
+                    // Clean borderless Apple onboarding feature rows
+                    _buildAppleFeatureRow(
+                      icon: CupertinoIcons.doc_plaintext,
+                      title: 'Yerel ve Saf Markdown',
+                      description:
+                          'Notlarınız yalnızca cihazınızda standart Markdown dosyaları olarak saklanır, sunuculara gönderilmez.',
+                      color: const Color(0xFF007AFF),
+                    ),
+                    const SizedBox(height: 20),
+                    _buildAppleFeatureRow(
+                      icon: CupertinoIcons.lock_shield_fill,
+                      title: 'Sıfır-Bilgi Şifreleme (AES-256)',
+                      description:
+                          'Kasa parolanız kimse tarafından bilinemez; özel notlarınız kriptografik olarak mühürlenir.',
+                      color: const Color(0xFFFF9F0A),
+                    ),
+                    const SizedBox(height: 20),
+                    _buildAppleFeatureRow(
+                      icon: CupertinoIcons.checkmark_seal_fill,
+                      title: 'Veri Mülkiyeti ve Yedekleme',
+                      description:
+                          'Tüm verilerinizin kontrolü sizdedir. Düzenli dışa aktarma ve yedekleme kullanıcının sorumluluğundadır.',
+                      color: const Color(0xFF34C759),
+                    ),
+
                     const SizedBox(height: 28),
 
-                    // Vurgu Kartları
-                    _buildHighlightTile(
-                      icon: Icons.shield_outlined,
-                      title: 'Yerel ve Gizlilik Odaklı',
-                      description: 'Notlarınız sadece cihazınızda Markdown formatında saklanır, merkezi sunucularda analiz edilmez.',
-                      color: Colors.blue,
-                    ),
-                    const SizedBox(height: 12),
-                    _buildHighlightTile(
-                      icon: Icons.lock_outline_rounded,
-                      title: 'Sıfır-Bilgi Şifreleme (AES-256)',
-                      description: 'Kasa parolanız geliştirici dahil hiç kimse tarafından bilinemez ve unutulursa geri kurtarılamaz.',
-                      color: Colors.amber,
-                    ),
-                    const SizedBox(height: 12),
-                    _buildHighlightTile(
-                      icon: Icons.verified_user_outlined,
-                      title: 'Sorumluluk ve Yedekleme',
-                      description: 'Uygulama "olduğu gibi" sunulur. Düzenli dışa aktarma ve veri yedekliliği kullanıcının sorumluluğundadır.',
-                      color: Colors.green,
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // Belgeleri İncele Butonları
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 2,
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _openTermsDetails,
-                            icon: const Icon(Icons.description_outlined, size: 18),
-                            label: const Text('Kullanıcı Sözleşmesi', style: TextStyle(fontSize: 12)),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
+                        TextButton(
+                          onPressed: _openTermsDetails,
+                          child: const Text(
+                            'Kullanıcı Sözleşmesi',
+                            style: TextStyle(fontSize: 13),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _openPrivacyDetails,
-                            icon: const Icon(Icons.privacy_tip_outlined, size: 18),
-                            label: const Text('Gizlilik Politikası', style: TextStyle(fontSize: 12)),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
+                        Text(
+                          '·',
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _openPrivacyDetails,
+                          child: const Text(
+                            'Gizlilik Politikası',
+                            style: TextStyle(fontSize: 13),
                           ),
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: 24),
-                    const Divider(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
 
-                    // Onay Kutucuğu (Checkbox)
+                    // Inset confirmation pill with Checkbox
                     InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       onTap: () {
                         setState(() => _accepted = !_accepted);
                       },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: _accepted
-                              ? theme.primaryColor.withValues(alpha: isDark ? 0.15 : 0.08)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
+                              ? primary.withValues(alpha: isDark ? 0.16 : 0.08)
+                              : (isDark
+                                  ? const Color(0xFF1C1C1E)
+                                  : const Color(0xFFF2F2F7)),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: _accepted
-                                ? theme.primaryColor.withValues(alpha: 0.5)
-                                : theme.dividerColor,
+                                ? primary.withValues(alpha: 0.45)
+                                : Colors.transparent,
                           ),
                         ),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Checkbox(
                               value: _accepted,
                               onChanged: (val) {
                                 setState(() => _accepted = val ?? false);
                               },
-                              activeColor: theme.primaryColor,
+                              activeColor: primary,
                             ),
+                            const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 'En az 13 yaşında olduğumu, Kullanıcı Sözleşmesi ve Gizlilik Politikası\'nı okuduğumu ve kabul ettiğimi onaylıyorum.',
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: _accepted ? FontWeight.w600 : FontWeight.normal,
+                                  fontSize: 12.5,
+                                  height: 1.35,
+                                  color: theme.colorScheme.onSurface,
+                                  fontWeight: _accepted
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
                                 ),
                               ),
                             ),
@@ -227,38 +246,35 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
-                    // Kabul Et ve Başla Butonu (Kutucuk işaretlenmeden aktif olmaz)
+                    // Apple-blue full-width Continue button (ElevatedButton preserved for widget test)
                     ElevatedButton(
                       key: const Key('accept_terms_button'),
-                      onPressed: _accepted && !_isSubmitting ? _handleAccept : null,
+                      onPressed:
+                          _accepted && !_isSubmitting ? _handleAccept : null,
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        elevation: _accepted ? 2 : 0,
+                        elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       child: _isSubmitting
                           ? const SizedBox(
                               width: 20,
                               height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CupertinoActivityIndicator(
+                                color: Colors.white,
+                              ),
                             )
-                          : const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  'Kabul Et ve Başla',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                SizedBox(width: 8),
-                                Icon(Icons.arrow_forward_rounded, size: 18),
-                              ],
+                          : const Text(
+                              'Kabul Et ve Başla',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.25,
+                              ),
                             ),
                     ),
                   ],
@@ -271,56 +287,47 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
     );
   }
 
-  Widget _buildHighlightTile({
+  Widget _buildAppleFeatureRow({
     required IconData icon,
     required String title,
     required String description,
-    required MaterialColor color,
+    required Color color,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.02),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: color.withValues(alpha: 0.25),
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 30, color: color),
         ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 22, color: color),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                  letterSpacing: -0.25,
+                  color: theme.colorScheme.onSurface,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  description,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).hintColor,
-                    height: 1.35,
-                  ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                description,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.4,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

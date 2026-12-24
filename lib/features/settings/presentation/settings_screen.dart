@@ -1,12 +1,13 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 import 'package:connected_notebook/features/backup/presentation/backup_screen.dart';
 import 'package:connected_notebook/features/settings/presentation/about_screen.dart';
 import 'package:connected_notebook/features/home_widget/presentation/widget_screen.dart';
 import 'package:connected_notebook/core/utils/shortcut_manager.dart';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:connected_notebook/features/ai/presentation/ai_settings_screen.dart';
 import 'package:connected_notebook/features/settings/screens/theme_selection_screen.dart';
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
@@ -77,7 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.red,
+        backgroundColor: const Color(0xFFFF3B30),
       ),
     );
   }
@@ -116,7 +117,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     decoration: InputDecoration(
                       labelText: 'Kasa Parolası',
                       errorText: errorText,
-                      border: const OutlineInputBorder(),
                     ),
                     onSubmitted: (_) async {
                       final valid = await _encryptionService
@@ -137,7 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onPressed: () => Navigator.of(dialogCtx).pop(false),
                   child: const Text('İptal'),
                 ),
-                ElevatedButton(
+                FilledButton(
                   onPressed: () async {
                     final valid = await _encryptionService
                         .verifyMasterPassword(passController.text);
@@ -167,225 +167,284 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _showSuccess(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.green,
-      ),
+      SnackBar(content: Text(message)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Ayarlar'),
+        leading: IconButton(
+          icon: Icon(
+            CupertinoIcons.chevron_back,
+            color: theme.colorScheme.primary,
+          ),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16.0),
-        children: [
-          _buildSecuritySection(),
-          const SizedBox(height: 24),
-          _buildWorkspaceSection(),
-          const SizedBox(height: 24),
-          _buildBackupSection(),
-          const SizedBox(height: 24),
-          _buildAiSection(),
-          const SizedBox(height: 24),
-          _buildDeveloperSection(),
-          const SizedBox(height: 24),
-          _buildThemeSection(),
-          if (!kIsWeb &&
-              (defaultTargetPlatform == TargetPlatform.android ||
-                  defaultTargetPlatform == TargetPlatform.iOS)) ...[
-            const SizedBox(height: 24),
-            _buildWidgetSection(),
-          ],
-          const SizedBox(height: 24),
-          _buildLegalSection(),
-          const SizedBox(height: 24),
-          _buildAboutSection(),
-        ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+            children: [
+              _buildAppearanceAndAiGroup(),
+              const SizedBox(height: 22),
+              _buildSecurityGroup(),
+              const SizedBox(height: 22),
+              _buildWorkspaceAndBackupGroup(),
+              const SizedBox(height: 22),
+              _buildDeveloperGroup(),
+              const SizedBox(height: 22),
+              _buildLegalAndAboutGroup(),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildSecuritySection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.security, size: 24),
-                SizedBox(width: 8),
-                Text(
-                  'Güvenlik ve Gizlilik',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Uygulama Kilidi',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        'Uygulama açılışında parmak izi veya cihaz şifresi iste',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                ),
-                _isLoadingLockSetting
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Switch(
-                        value: _isAppLockEnabled,
-                        onChanged: (val) async {
-                          final canBiometric =
-                              await _biometricService.canCheckBiometrics();
-                          if (val && !canBiometric && !_hasVaultEnvelope) {
-                            _showError(
-                              'Uygulama kilidini etkinleştirmek için cihazınızda biyometrik kilit veya bir kasa ana parolası tanımlı olmalıdır.',
-                            );
-                            return;
-                          }
+  Widget _buildChevron(BuildContext context) {
+    return Icon(
+      CupertinoIcons.chevron_forward,
+      size: 15,
+      color: Theme.of(context)
+          .colorScheme
+          .onSurfaceVariant
+          .withValues(alpha: 0.45),
+    );
+  }
 
-                          // Hem açarken hem kapatırken kimlik doğrulaması zorunludur (fail-closed)
-                          final authenticated =
-                              await _authenticateForAppLock();
-                          if (!authenticated) {
-                            _showError(
-                              val
-                                  ? 'Kimlik doğrulanamadığı için kilit etkinleştirilemedi'
-                                  : 'Kimlik doğrulanamadığı için kilit kapatılamadı',
-                            );
-                            return;
-                          }
+  Widget _buildAppearanceAndAiGroup() {
+    final showMobileWidget = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
 
-                          await _biometricService.setAppLockEnabled(val);
-                          setState(() {
-                            _isAppLockEnabled = val;
-                          });
-                          _showSuccess(
-                            val
-                                ? 'Uygulama kilidi etkinleştirildi'
-                                : 'Uygulama kilidi kapatıldı',
-                          );
-                        },
-                      ),
-              ],
-            ),
-            if (_isAppLockEnabled) ...[
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Otomatik Kilitleme Süresi',
-                          style: TextStyle(fontWeight: FontWeight.w500),
-                        ),
-                        Text(
-                          'Arka plana geçildiğinde kilitlenmeden önce beklenecek süre',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  DropdownButton<int>(
-                    value: const [0, 60, 300, 900].contains(_lockTimeoutSeconds)
-                        ? _lockTimeoutSeconds
-                        : 0,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: 0, child: Text('Hemen')),
-                      DropdownMenuItem(value: 60, child: Text('1 dakika')),
-                      DropdownMenuItem(value: 300, child: Text('5 dakika')),
-                      DropdownMenuItem(value: 900, child: Text('15 dakika')),
-                    ],
-                    onChanged: (val) async {
-                      if (val == null) return;
-                      await _biometricService.setLockTimeoutSeconds(val);
-                      if (mounted) {
-                        setState(() => _lockTimeoutSeconds = val);
-                      }
-                    },
-                  ),
-                ],
+    return AppleGroupedSection(
+      header: 'Görünüm ve Akıllı Araçlar',
+      children: [
+        ListTile(
+          leading: const AppleSettingsIconBadge(
+            icon: CupertinoIcons.paintbrush_fill,
+            color: Color(0xFF007AFF),
+          ),
+          title: const Text(
+            'Temalar ve Görünüm',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+          ),
+          subtitle: const Text(
+            'Cupertino, aydınlık/karanlık mod ve vurgu renkleri',
+            style: TextStyle(fontSize: 12.5),
+          ),
+          trailing: _buildChevron(context),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const ThemeSelectionScreen(),
               ),
-            ],
-            const Divider(height: 24),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                _hasVaultEnvelope ? Icons.verified_user : Icons.key_outlined,
-                color: _hasVaultEnvelope ? Colors.green : null,
-              ),
-              title: const Text(
-                'Kasa Ana Parolası',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                _hasVaultEnvelope
-                    ? 'Etkin — .vault_key.json ile cihazlar arası kurtarılabilir'
-                    : 'Şifreli notları başka cihazlarda açabilmek için parola belirleyin',
-                style: const TextStyle(fontSize: 12),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _showVaultPasswordDialog,
-            ),
-            if (_hasVaultEnvelope || _isVaultUnlocked) ...[
-              const Divider(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  _isVaultUnlocked ? Icons.lock_outline : Icons.lock_rounded,
-                  color: _isVaultUnlocked ? Colors.orange : Colors.grey,
-                ),
-                title: const Text(
-                  'Kasayı Şimdi Kilitle',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  _isVaultUnlocked
-                      ? 'DEK anahtarını bellekten sıfırla (Uint8List.fillRange) ve kasayı kilitle'
-                      : 'Kasa şu anda kilitli',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                trailing: OutlinedButton(
-                  onPressed: _isVaultUnlocked
-                      ? () async {
-                          await _encryptionService.lockVault();
-                          await _loadAppLockSetting();
-                          _showSuccess(
-                            'Kasa kilitlendi ve DEK anahtarı bellekten sıfırlandı 🔒',
-                          );
-                        }
-                      : null,
-                  child: const Text('Kilitle'),
-                ),
-              ),
-            ],
-          ],
+            );
+          },
         ),
-      ),
+        ListTile(
+          leading: const AppleSettingsIconBadge(
+            icon: CupertinoIcons.sparkles,
+            color: Color(0xFFAF52DE),
+          ),
+          title: const Text(
+            'Yapay Zeka (AI) Asistanı',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+          ),
+          subtitle: const Text(
+            'Gemini, DeepSeek ve OpenAI yapılandırması',
+            style: TextStyle(fontSize: 12.5),
+          ),
+          trailing: _buildChevron(context),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const AiSettingsScreen(),
+              ),
+            );
+          },
+        ),
+        if (showMobileWidget)
+          ListTile(
+            leading: const AppleSettingsIconBadge(
+              icon: CupertinoIcons.square_grid_2x2_fill,
+              color: Color(0xFF30B0C7),
+            ),
+            title: const Text(
+              'Ana Ekran Widgetı',
+              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+            ),
+            subtitle: const Text(
+              'Widget görünümü ve hızlı not senkronizasyonu',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            trailing: _buildChevron(context),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const WidgetScreen()),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSecurityGroup() {
+    return AppleGroupedSection(
+      header: 'Güvenlik ve Gizlilik',
+      footer:
+          'Şifreli notlar AES-256-GCM ve PBKDF2-HMAC-SHA256 ile yerel kasanızda korunur.',
+      children: [
+        ListTile(
+          leading: const AppleSettingsIconBadge(
+            icon: CupertinoIcons.lock_shield_fill,
+            color: Color(0xFF34C759),
+          ),
+          title: const Text(
+            'Uygulama Kilidi',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+          ),
+          subtitle: const Text(
+            'Açılışta biyometrik doğrulama veya kasa parolası iste',
+            style: TextStyle(fontSize: 12.5),
+          ),
+          trailing: _isLoadingLockSetting
+              ? const CupertinoActivityIndicator()
+              : Switch.adaptive(
+                  value: _isAppLockEnabled,
+                  activeTrackColor: const Color(0xFF34C759),
+                  onChanged: (val) async {
+                    final canBiometric =
+                        await _biometricService.canCheckBiometrics();
+                    if (val && !canBiometric && !_hasVaultEnvelope) {
+                      _showError(
+                        'Uygulama kilidini etkinleştirmek için biyometrik kilit veya kasa ana parolası tanımlı olmalıdır.',
+                      );
+                      return;
+                    }
+
+                    final authenticated = await _authenticateForAppLock();
+                    if (!authenticated) {
+                      _showError(
+                        val
+                            ? 'Kimlik doğrulanamadığı için kilit etkinleştirilemedi'
+                            : 'Kimlik doğrulanamadığı için kilit kapatılamadı',
+                      );
+                      return;
+                    }
+
+                    await _biometricService.setAppLockEnabled(val);
+                    setState(() {
+                      _isAppLockEnabled = val;
+                    });
+                    _showSuccess(
+                      val
+                          ? 'Uygulama kilidi etkinleştirildi'
+                          : 'Uygulama kilidi kapatıldı',
+                    );
+                  },
+                ),
+        ),
+        if (_isAppLockEnabled)
+          ListTile(
+            leading: const AppleSettingsIconBadge(
+              icon: CupertinoIcons.timer,
+              color: Color(0xFF5856D6),
+            ),
+            title: const Text(
+              'Otomatik Kilitleme Süresi',
+              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+            ),
+            trailing: DropdownButton<int>(
+              value: const [0, 60, 300, 900].contains(_lockTimeoutSeconds)
+                  ? _lockTimeoutSeconds
+                  : 0,
+              underline: const SizedBox.shrink(),
+              borderRadius: BorderRadius.circular(12),
+              style: TextStyle(
+                fontSize: 14,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+              items: const [
+                DropdownMenuItem(value: 0, child: Text('Hemen')),
+                DropdownMenuItem(value: 60, child: Text('1 dakika')),
+                DropdownMenuItem(value: 300, child: Text('5 dakika')),
+                DropdownMenuItem(value: 900, child: Text('15 dakika')),
+              ],
+              onChanged: (val) async {
+                if (val == null) return;
+                await _biometricService.setLockTimeoutSeconds(val);
+                if (mounted) {
+                  setState(() => _lockTimeoutSeconds = val);
+                }
+              },
+            ),
+          ),
+        ListTile(
+          leading: AppleSettingsIconBadge(
+            icon: Icons.key_rounded,
+            color: _hasVaultEnvelope
+                ? const Color(0xFF34C759)
+                : const Color(0xFFFF9F0A),
+          ),
+          title: const Text(
+            'Kasa Ana Parolası',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+          ),
+          subtitle: Text(
+            _hasVaultEnvelope
+                ? 'Etkin · .vault_key.json ile cihazlar arası kurtarılabilir'
+                : 'Şifreli notları başka cihazlarda açabilmek için parola belirleyin',
+            style: const TextStyle(fontSize: 12.5),
+          ),
+          trailing: _buildChevron(context),
+          onTap: _showVaultPasswordDialog,
+        ),
+        if (_hasVaultEnvelope || _isVaultUnlocked)
+          ListTile(
+            leading: AppleSettingsIconBadge(
+              icon: _isVaultUnlocked
+                  ? CupertinoIcons.lock_open_fill
+                  : CupertinoIcons.lock_fill,
+              color: _isVaultUnlocked
+                  ? const Color(0xFFFF9500)
+                  : const Color(0xFF8E8E93),
+            ),
+            title: const Text(
+              'Kasayı Şimdi Kilitle',
+              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+            ),
+            subtitle: Text(
+              _isVaultUnlocked
+                  ? 'DEK anahtarını bellekten sıfırla ve kasayı kilitle'
+                  : 'Kasa şu anda kilitli',
+              style: const TextStyle(fontSize: 12.5),
+            ),
+            trailing: TextButton(
+              onPressed: _isVaultUnlocked
+                  ? () async {
+                      await _encryptionService.lockVault();
+                      await _loadAppLockSetting();
+                      _showSuccess(
+                        'Kasa kilitlendi ve DEK anahtarı bellekten sıfırlandı',
+                      );
+                    }
+                  : null,
+              child: const Text('Kilitle'),
+            ),
+          ),
+      ],
     );
   }
 
@@ -415,9 +474,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 hasEnvelope
                     ? 'Mevcut parolanızı girerek kasayı bu cihazda açabilir veya yeni parola belirleyebilirsiniz.'
                     : 'Şifreli notların anahtarını (DEK) PBKDF2-HMAC-SHA256 ve AES-256-GCM ile .vault_key.json dosyasına sarmalar.',
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: 12.5),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               if (hasEnvelope) ...[
                 TextField(
                   controller: currentPassController,
@@ -426,7 +485,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     labelText: 'Mevcut Kasa Parolası',
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
               ],
               TextField(
                 controller: newPassController,
@@ -437,7 +496,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       : 'Yeni Kasa Parolası (en az 6 karakter)',
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               TextField(
                 controller: confirmPassController,
                 obscureText: true,
@@ -449,7 +508,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 8),
                 Text(
                   errorText!,
-                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                  style: const TextStyle(
+                    color: Color(0xFFFF3B30),
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ],
@@ -459,7 +521,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('İptal'),
             ),
-            ElevatedButton(
+            FilledButton(
               onPressed: () async {
                 final currentPass = currentPassController.text;
                 final newPass = newPassController.text;
@@ -478,7 +540,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                   if (newPass.length < 6) {
                     setDialogState(
-                      () => errorText = 'Yeni parola en az 6 karakter olmalıdır.',
+                      () => errorText =
+                          'Yeni parola en az 6 karakter olmalıdır.',
                     );
                     return;
                   }
@@ -515,61 +578,108 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildWorkspaceSection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.folder_open, size: 24, color: Colors.amber),
-                SizedBox(width: 8),
-                Text(
-                  'Çalışma Alanı (Workspace)',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+  Widget _buildWorkspaceAndBackupGroup() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return AppleGroupedSection(
+      header: 'Çalışma Alanı ve Yedekleme',
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  AppleSettingsIconBadge(
+                    icon: CupertinoIcons.folder_fill,
+                    color: Color(0xFF007AFF),
+                  ),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Çalışma Alanı (Workspace)',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Notlarınızın ve Git geçmişinizin tutulduğu yerel klasör',
+                          style: TextStyle(fontSize: 12.5, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : const Color(0xFFF2F2F7),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Notlarınızın, şifrelenmiş içeriklerin ve Git geçmişinizin tutulduğu yerel klasör.',
-              style: TextStyle(fontSize: 13, color: Colors.grey),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .colorScheme
-                    .surfaceContainerHighest
-                    .withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                child: SelectableText(
+                  _workspacePath.isEmpty ? 'Yükleniyor...' : _workspacePath,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-              child: SelectableText(
-                _workspacePath.isEmpty ? 'Yükleniyor...' : _workspacePath,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.edit_location_alt, size: 18),
-                  label: const Text('Dizin Değiştir'),
-                  onPressed: () async {
-                    final selectedPath =
-                        await FilePicker.platform.getDirectoryPath();
-                    if (selectedPath != null && selectedPath.isNotEmpty) {
-                      if (!mounted) return;
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(CupertinoIcons.folder_open, size: 15),
+                    label: const Text('Dizin Değiştir'),
+                    onPressed: () async {
+                      final selectedPath =
+                          await FilePicker.platform.getDirectoryPath();
+                      if (selectedPath != null && selectedPath.isNotEmpty) {
+                        if (!mounted) return;
+                        final wsService = context.read<WorkspaceService>();
+                        final noteProvider = context.read<NoteProvider>();
+                        await wsService.setCustomWorkspacePath(selectedPath);
+                        final updatedPath =
+                            await wsService.getActiveWorkspacePath();
+                        if (!mounted) return;
+                        await noteProvider.loadNotes();
+                        if (mounted) {
+                          setState(() {
+                            _workspacePath = updatedPath;
+                          });
+                          await _loadAppLockSetting();
+                          _showSuccess(
+                            'Çalışma dizini güncellendi: $updatedPath',
+                          );
+                        }
+                      }
+                    },
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(
+                      CupertinoIcons.arrow_counterclockwise,
+                      size: 15,
+                    ),
+                    label: const Text('Varsayılana Sıfırla'),
+                    onPressed: () async {
                       final wsService = context.read<WorkspaceService>();
                       final noteProvider = context.read<NoteProvider>();
-                      await wsService.setCustomWorkspacePath(selectedPath);
+                      await wsService.resetToDefault();
                       final updatedPath =
                           await wsService.getActiveWorkspacePath();
                       if (!mounted) return;
@@ -579,176 +689,136 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _workspacePath = updatedPath;
                         });
                         await _loadAppLockSetting();
-                        _showSuccess(
-                          'Çalışma dizini güncellendi: $updatedPath',
-                        );
+                        _showSuccess('Çalışma dizini varsayılana sıfırlandı');
                       }
-                    }
-                  },
-                ),
-                TextButton.icon(
-                  icon: const Icon(Icons.restore, size: 18),
-                  label: const Text('Varsayılana Sıfırla'),
-                  onPressed: () async {
-                    final wsService = context.read<WorkspaceService>();
-                    final noteProvider = context.read<NoteProvider>();
-                    await wsService.resetToDefault();
-                    final updatedPath =
-                        await wsService.getActiveWorkspacePath();
-                    if (!mounted) return;
-                    await noteProvider.loadNotes();
-                    if (mounted) {
-                      setState(() {
-                        _workspacePath = updatedPath;
-                      });
-                      await _loadAppLockSetting();
-                      _showSuccess('Çalışma dizini varsayılana sıfırlandı');
-                    }
-                  },
-                ),
-              ],
-            ),
-          ],
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
+        ListTile(
+          leading: const AppleSettingsIconBadge(
+            icon: CupertinoIcons.shield_lefthalf_fill,
+            color: Color(0xFF30B0C7),
+          ),
+          title: const Text(
+            'Yedekleme ve Geri Yükleme',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+          ),
+          subtitle: const Text(
+            'Şifreli yerel yedek (.enc) ve taşınabilir arşiv (.zip)',
+            style: TextStyle(fontSize: 12.5),
+          ),
+          trailing: _buildChevron(context),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const BackupScreen()),
+            );
+          },
+        ),
+      ],
     );
   }
 
-  Widget _buildBackupSection() {
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.shield_outlined, color: Colors.teal),
-        title: const Text(
-          'Yedekleme ve Geri Yükleme',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: const Text('Şifreli yerel yedek (.enc) ve taşınabilir arşiv (.zip)'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const BackupScreen()),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildAiSection() {
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.auto_awesome, color: Colors.deepPurple),
-        title: const Text(
-          'Yapay Zeka (AI) Asistanı',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: const Text('Gemini, DeepSeek, OpenAI yapılandırması'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AiSettingsScreen()),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildDeveloperSection() {
+  Widget _buildDeveloperGroup() {
     return Consumer<AppShortcutManager>(
       builder: (context, shortcutManager, child) {
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.terminal, size: 24),
-                    SizedBox(width: 8),
-                    Text(
-                      'Geliştirici Araçları',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Vim Tuş Bağlantıları',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          Text(
-                            'Editörde h, j, k, l gibi Vim komutlarını etkinleştir',
-                            style: TextStyle(fontSize: 12, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: shortcutManager.isVimModeEnabled,
-                      onChanged: (val) {
-                        shortcutManager.setVimMode(val);
-                        _showSuccess(
-                          val
-                              ? 'Vim modu etkinleştirildi'
-                              : 'Vim modu devredışı',
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const Divider(),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Komut Paleti Kısayolu',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    shortcutManager.customShortcuts['command_palette'] ??
-                        'ctrl+k',
-                  ),
-                  trailing: const Icon(Icons.edit, size: 20),
-                  onTap: () {
-                    _editShortcut(
-                      shortcutManager,
-                      'command_palette',
-                      'Komut Paleti Kısayolu',
-                    );
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Yeni Not Kısayolu',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    shortcutManager.customShortcuts['new_note'] ?? 'ctrl+n',
-                  ),
-                  trailing: const Icon(Icons.edit, size: 20),
-                  onTap: () {
-                    _editShortcut(
-                      shortcutManager,
-                      'new_note',
-                      'Yeni Not Kısayolu',
-                    );
-                  },
-                ),
-              ],
+        return AppleGroupedSection(
+          header: 'Klavye ve Geliştirici',
+          children: [
+            ListTile(
+              leading: const AppleSettingsIconBadge(
+                icon: CupertinoIcons.chevron_left_slash_chevron_right,
+                color: Color(0xFF3A3A3C),
+              ),
+              title: const Text(
+                'Vim Tuş Bağlantıları',
+                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+              ),
+              subtitle: const Text(
+                'Editörde h, j, k, l gibi Vim komutlarını etkinleştir',
+                style: TextStyle(fontSize: 12.5),
+              ),
+              trailing: Switch.adaptive(
+                value: shortcutManager.isVimModeEnabled,
+                activeTrackColor: const Color(0xFF34C759),
+                onChanged: (val) {
+                  shortcutManager.setVimMode(val);
+                  _showSuccess(
+                    val ? 'Vim modu etkinleştirildi' : 'Vim modu devredışı',
+                  );
+                },
+              ),
             ),
-          ),
+            ListTile(
+              leading: const AppleSettingsIconBadge(
+                icon: CupertinoIcons.command,
+                color: Color(0xFF5856D6),
+              ),
+              title: const Text(
+                'Komut Paleti Kısayolu',
+                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    (shortcutManager.customShortcuts['command_palette'] ??
+                            'ctrl+k')
+                        .toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildChevron(context),
+                ],
+              ),
+              onTap: () {
+                _editShortcut(
+                  shortcutManager,
+                  'command_palette',
+                  'Komut Paleti Kısayolu',
+                );
+              },
+            ),
+            ListTile(
+              leading: const AppleSettingsIconBadge(
+                icon: CupertinoIcons.keyboard,
+                color: Color(0xFF007AFF),
+              ),
+              title: const Text(
+                'Yeni Not Kısayolu',
+                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    (shortcutManager.customShortcuts['new_note'] ?? 'ctrl+n')
+                        .toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildChevron(context),
+                ],
+              ),
+              onTap: () {
+                _editShortcut(
+                  shortcutManager,
+                  'new_note',
+                  'Yeni Not Kısayolu',
+                );
+              },
+            ),
+          ],
         );
       },
     );
@@ -772,7 +842,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: () => Navigator.pop(ctx),
             child: const Text('İptal'),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () {
               manager.updateShortcut(action, controller.text);
               Navigator.pop(ctx);
@@ -785,108 +855,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildThemeSection() {
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.color_lens_outlined, color: Colors.blue),
-        title: const Text(
-          'Temalar ve Görünüm',
-          style: TextStyle(fontWeight: FontWeight.bold),
+  Widget _buildLegalAndAboutGroup() {
+    return AppleGroupedSection(
+      header: 'Yasal ve Hakkında',
+      children: [
+        ListTile(
+          leading: const AppleSettingsIconBadge(
+            icon: CupertinoIcons.doc_plaintext,
+            color: Color(0xFF8E8E93),
+          ),
+          title: const Text(
+            'Kullanıcı Sözleşmesi ve Şartlar',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+          ),
+          trailing: _buildChevron(context),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const TermsScreen()),
+            );
+          },
         ),
-        subtitle: const Text('Dracula, Nord, karanlık/aydınlık mod'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const ThemeSelectionScreen(),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildWidgetSection() {
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.widgets_outlined),
-        title: const Text('Ana Ekran Widgetı'),
-        subtitle: const Text('Widget görünümü, hızlı not ve senkronizasyon'),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const WidgetScreen()),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildLegalSection() {
-    return Card(
-      child: Column(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.gavel_outlined, color: Colors.teal),
-            title: const Text('Kullanıcı Sözleşmesi ve Şartlar'),
-            subtitle: const Text('Kullanım kuralları, masaüstü şartları ve sorumluluk reddi'),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const TermsScreen()),
-              );
-            },
+        ListTile(
+          leading: const AppleSettingsIconBadge(
+            icon: CupertinoIcons.hand_raised_fill,
+            color: Color(0xFF007AFF),
           ),
-          const Divider(height: 1, indent: 56),
-          ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined, color: Colors.blue),
-            title: const Text('Gizlilik Politikası (KVKK / Mahremiyet)'),
-            subtitle: const Text('Yerel öncelikli mimari, sıfır-bilgi ve veri güvenliği'),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const PrivacyScreen()),
-              );
-            },
+          title: const Text(
+            'Gizlilik Politikası (KVKK / Mahremiyet)',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
           ),
-          const Divider(height: 1, indent: 56),
-          ListTile(
-            leading: const Icon(Icons.code_rounded, color: Colors.purple),
-            title: const Text('Açık Kaynak Lisansları'),
-            subtitle: const Text('Kullanılan kütüphaneler, telif bildirimleri ve lisanslar'),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              showLicensePage(
-                context: context,
-                applicationName: 'GümüşNot',
-                applicationVersion: '1.0.2',
-                applicationLegalese: '© 2026 Ufuk Kartal. Tüm hakları saklıdır.',
-              );
-            },
+          trailing: _buildChevron(context),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const PrivacyScreen()),
+            );
+          },
+        ),
+        ListTile(
+          leading: const AppleSettingsIconBadge(
+            icon: CupertinoIcons.book_fill,
+            color: Color(0xFFAF52DE),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAboutSection() {
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.info_outline),
-        title: const Text('Hakkında ve Krediler'),
-        subtitle: const Text('Uygulama bilgileri, sürüm ve teşekkürler'),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AboutScreen()),
-          );
-        },
-      ),
+          title: const Text(
+            'Açık Kaynak Lisansları',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+          ),
+          trailing: _buildChevron(context),
+          onTap: () {
+            showLicensePage(
+              context: context,
+              applicationName: 'GümüşNot',
+              applicationVersion: '1.0.2',
+              applicationLegalese:
+                  '© 2026 Ufuk Kartal. Tüm hakları saklıdır.',
+            );
+          },
+        ),
+        ListTile(
+          leading: const AppleSettingsIconBadge(
+            icon: CupertinoIcons.info_circle_fill,
+            color: Color(0xFF5856D6),
+          ),
+          title: const Text(
+            'Hakkında ve Krediler',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+          ),
+          trailing: _buildChevron(context),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const AboutScreen()),
+            );
+          },
+        ),
+      ],
     );
   }
 }

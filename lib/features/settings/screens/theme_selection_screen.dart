@@ -1,8 +1,11 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/theme/apple_glass.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
-/// Theme selection screen with preset themes and custom options
+
+/// macOS System Settings -> Appearance inspired theme & accent customization screen.
 class ThemeSelectionScreen extends StatefulWidget {
   const ThemeSelectionScreen({super.key});
 
@@ -13,155 +16,212 @@ class ThemeSelectionScreen extends StatefulWidget {
 class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Tema Seçimi'),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
-        elevation: 0,
+        title: const Text('Görünüm'),
+        leading: IconButton(
+          icon: Icon(
+            CupertinoIcons.chevron_back,
+            color: theme.colorScheme.primary,
+          ),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCurrentThemeInfo(),
-            const SizedBox(height: 24),
-            _buildPresetThemesSection(),
-            const SizedBox(height: 24),
-            _buildCustomThemesSection(),
-          ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildCustomThemesSection(),
+                const SizedBox(height: 24),
+                _buildPresetThemesSection(),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildCurrentThemeInfo() {
+  Widget _buildCustomThemesSection() {
     return Consumer<ThemeProvider>(
       builder: (context, themeProvider, child) {
-        final previewColors = themeProvider.getThemePreviewColors();
-        
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.palette,
-                      color: Theme.of(context).colorScheme.primary,
+        final theme = Theme.of(context);
+        final activeMode = themeProvider.isUsingPresetTheme
+            ? (themeProvider.selectedPresetTheme == PresetTheme.cupertinoLight
+                ? ThemeMode.light
+                : ThemeMode.dark)
+            : themeProvider.themeMode;
+
+        return AppleGroupedSection(
+          header: 'Apple HIG Görünüm & Vurgu',
+          footer: themeProvider.currentThemeDescription,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Görünüm Modu',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Mevcut Tema',
-                      style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: CupertinoSlidingSegmentedControl<ThemeMode>(
+                      groupValue: activeMode,
+                      children: const {
+                        ThemeMode.light: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 7),
+                          child: Text(
+                            'Açık',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        ThemeMode.dark: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 7),
+                          child: Text(
+                            'Karanlık',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        ThemeMode.system: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 7),
+                          child: Text(
+                            'Otomatik',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      },
+                      onValueChanged: (mode) {
+                        if (mode != null) {
+                          themeProvider.setThemeMode(mode);
+                        }
+                      },
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  themeProvider.currentThemeName,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  themeProvider.currentThemeDescription,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Vurgu Rengi',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        themeProvider.selectedColor.label,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                _buildColorPreview(previewColors),
-              ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: AppThemeColor.values.map((color) {
+                      return _buildColorOption(color, themeProvider);
+                    }).toList(),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         );
       },
     );
   }
 
-  Widget _buildColorPreview(Map<String, Color> colors) {
-    return Container(
-      height: 60,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outline,
+  Widget _buildColorOption(AppThemeColor color, ThemeProvider themeProvider) {
+    final isSelected =
+        themeProvider.selectedColor == color && !themeProvider.isUsingPresetTheme;
+
+    return Tooltip(
+      message: color.label,
+      child: GestureDetector(
+        onTap: () {
+          themeProvider.clearPresetTheme();
+          themeProvider.setThemeColor(color);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: color.color,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: color.color.withValues(alpha: isSelected ? 0.35 : 0.15),
+                blurRadius: isSelected ? 8 : 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          alignment: Alignment.center,
+          child: isSelected
+              ? Container(
+                  width: 12,
+                  height: 12,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                )
+              : null,
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors['background'],
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(11),
-                  bottomLeft: Radius.circular(11),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Container(
-              color: colors['surface'],
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Container(
-              color: colors['primary'],
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors['text'],
-                borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(11),
-                  bottomRight: Radius.circular(11),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
 
   Widget _buildPresetThemesSection() {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              Icons.style,
-              color: Theme.of(context).colorScheme.primary,
+        Padding(
+          padding: const EdgeInsets.only(left: 16, bottom: 8),
+          child: Text(
+            'STÜDYO VE EDİTÖR TEMALARI',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+              color:
+                  theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
             ),
-            const SizedBox(width: 8),
-            Text(
-              'Hazır Temalar',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 12),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 1.45,
           ),
           itemCount: PresetTheme.values.length,
           itemBuilder: (context, index) {
@@ -176,56 +236,62 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
   Widget _buildPresetThemeCard(PresetTheme preset) {
     return Consumer<ThemeProvider>(
       builder: (context, themeProvider, child) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
         final isSelected = themeProvider.selectedPresetTheme == preset;
-        final previewColors = _getPresetThemeColors(preset);
-        
-        return Card(
-          elevation: isSelected ? 4 : 1,
-          color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: isSelected 
-                ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
-                : BorderSide.none,
-          ),
+        final previewColors = ThemeProvider.getPresetPreviewColors(preset);
+
+        return Material(
+          color: Colors.transparent,
           child: InkWell(
             onTap: () => _selectPresetTheme(preset),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
+            borderRadius: BorderRadius.circular(14),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: theme.cardTheme.color ?? theme.colorScheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : (isDark
+                          ? Colors.white.withValues(alpha: 0.07)
+                          : Colors.black.withValues(alpha: 0.05)),
+                  width: isSelected ? 1.8 : 0.5,
+                ),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Text(
-                        preset.name,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isSelected 
-                              ? Theme.of(context).colorScheme.onPrimaryContainer
-                              : null,
+                      Expanded(
+                        child: Text(
+                          preset.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
-                      if (isSelected) ...[
-                        const Spacer(),
+                      if (isSelected)
                         Icon(
-                          Icons.check_circle,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.primary,
+                          CupertinoIcons.checkmark_circle_fill,
+                          size: 18,
+                          color: theme.colorScheme.primary,
                         ),
-                      ],
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Text(
                     preset.description,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: isSelected 
-                          ? Theme.of(context).colorScheme.onPrimaryContainer.withValues(alpha: 0.8)
-                          : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
                     ),
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const Spacer(),
@@ -241,26 +307,24 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
 
   Widget _buildMiniColorPreview(Map<String, Color> colors) {
     return Container(
-      height: 20,
+      height: 18,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.25),
+          width: 0.5,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
           Expanded(
             flex: 2,
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors['background'],
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(5),
-                  bottomLeft: Radius.circular(5),
-                ),
-              ),
-            ),
+            child: Container(color: colors['background']),
+          ),
+          Expanded(
+            flex: 1,
+            child: Container(color: colors['surface']),
           ),
           Expanded(
             flex: 1,
@@ -268,208 +332,17 @@ class _ThemeSelectionScreenState extends State<ThemeSelectionScreen> {
           ),
           Expanded(
             flex: 1,
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors['text'],
-                borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(5),
-                  bottomRight: Radius.circular(5),
-                ),
-              ),
-            ),
+            child: Container(color: colors['text']),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCustomThemesSection() {
-    return Consumer<ThemeProvider>(
-      builder: (context, themeProvider, child) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.tune,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Özel Tema',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tema Modu',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        _buildThemeModeOption(ThemeMode.light, 'Açık', Icons.light_mode),
-                        const SizedBox(width: 8),
-                        _buildThemeModeOption(ThemeMode.dark, 'Karanlık', Icons.dark_mode),
-                        const SizedBox(width: 8),
-                        _buildThemeModeOption(ThemeMode.system, 'Sistem', Icons.settings_brightness),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Vurgu Rengi',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: AppThemeColor.values.map((color) {
-                        return _buildColorOption(color);
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildThemeModeOption(ThemeMode mode, String label, IconData icon) {
-    return Consumer<ThemeProvider>(
-      builder: (context, themeProvider, child) {
-        final isSelected = themeProvider.themeMode == mode && !themeProvider.isUsingPresetTheme;
-        
-        return ChoiceChip(
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16),
-              const SizedBox(width: 4),
-              Text(label),
-            ],
-          ),
-          selected: isSelected,
-          onSelected: (selected) {
-            if (selected) {
-              themeProvider.clearPresetTheme();
-              themeProvider.setThemeMode(mode);
-            }
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildColorOption(AppThemeColor color) {
-    return Consumer<ThemeProvider>(
-      builder: (context, themeProvider, child) {
-        final isSelected = themeProvider.selectedColor == color && !themeProvider.isUsingPresetTheme;
-        
-        return GestureDetector(
-          onTap: () {
-            themeProvider.clearPresetTheme();
-            themeProvider.setThemeColor(color);
-          },
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: color.color,
-              borderRadius: BorderRadius.circular(20),
-              border: isSelected 
-                  ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3)
-                  : Border.all(color: Theme.of(context).colorScheme.outline),
-            ),
-            child: isSelected
-                ? Icon(
-                    Icons.check,
-                    color: Colors.white,
-                    size: 20,
-                  )
-                : null,
-          ),
-        );
-      },
-    );
-  }
-
-  Map<String, Color> _getPresetThemeColors(PresetTheme preset) {
-    switch (preset) {
-      case PresetTheme.dracula:
-        return {
-          'background': AppTheme.draculaBackground,
-          'surface': AppTheme.draculaSurface,
-          'primary': AppTheme.draculaPink,
-          'text': AppTheme.draculaTextPrimary,
-        };
-      case PresetTheme.nord:
-        return {
-          'background': AppTheme.nordBackground,
-          'surface': AppTheme.nordSurface,
-          'primary': AppTheme.nordBlue,
-          'text': AppTheme.nordTextPrimary,
-        };
-      case PresetTheme.solarized:
-        return {
-          'background': AppTheme.solarizedBackground,
-          'surface': AppTheme.solarizedSurface,
-          'primary': AppTheme.solarizedBlue,
-          'text': AppTheme.solarizedTextPrimary,
-        };
-      case PresetTheme.gruvbox:
-        return {
-          'background': AppTheme.gruvboxBackground,
-          'surface': AppTheme.gruvboxSurface,
-          'primary': AppTheme.gruvboxGreen,
-          'text': AppTheme.gruvboxTextPrimary,
-        };
-      case PresetTheme.github:
-        return {
-          'background': AppTheme.githubBackground,
-          'surface': AppTheme.githubSurface,
-          'primary': AppTheme.githubBlue,
-          'text': AppTheme.githubTextPrimary,
-        };
-      case PresetTheme.vscode:
-        return {
-          'background': AppTheme.vscodeBackground,
-          'surface': AppTheme.vscodeSurface,
-          'primary': AppTheme.vscodeBlue,
-          'text': AppTheme.vscodeTextPrimary,
-        };
-      case PresetTheme.monokai:
-        return {
-          'background': AppTheme.monokaiBackground,
-          'surface': AppTheme.monokaiSurface,
-          'primary': AppTheme.monokaiPink,
-          'text': AppTheme.monokaiTextPrimary,
-        };
-      case PresetTheme.oneDark:
-        return {
-          'background': AppTheme.oneDarkBackground,
-          'surface': AppTheme.oneDarkSurface,
-          'primary': AppTheme.oneDarkBlue,
-          'text': AppTheme.oneDarkTextPrimary,
-        };
-    }
-  }
-
   void _selectPresetTheme(PresetTheme preset) {
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
     themeProvider.setPresetTheme(preset);
-    
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${preset.name} teması uygulandı'),

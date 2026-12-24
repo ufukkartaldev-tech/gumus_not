@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
@@ -56,75 +57,94 @@ class NoteDesktopSidebar extends StatelessWidget {
       ..remove(NoteProvider.trashTag);
     final folderList = noteProvider.folders;
 
-    final sidebarWidth = isCollapsed ? 64.0 : 250.0;
+    final sidebarWidth = isCollapsed ? 62.0 : 244.0;
+    final sidebarBg = isDark
+        ? const Color(0xFF161618)
+        : const Color(0xFFF2F2F7);
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeInOut,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       width: sidebarWidth,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1F24) : const Color(0xFFF7F8FA),
+        color: sidebarBg,
         border: Border(
           right: BorderSide(
-            color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.07),
+            width: 0.5,
           ),
         ),
       ),
       child: Column(
         children: [
-          // Sidebar Header
+          // macOS Window / Sidebar Toolbar Header
           Container(
-            height: 56,
-            padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 4 : 12),
+            height: 52,
+            padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 4 : 14),
             child: Row(
               mainAxisAlignment: isCollapsed
                   ? MainAxisAlignment.center
                   : MainAxisAlignment.spaceBetween,
               children: [
-                if (!isCollapsed) ...[
+                if (!isCollapsed)
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(6),
+                        width: 28,
+                        height: 28,
                         decoration: BoxDecoration(
-                          color: theme.primaryColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color.lerp(theme.colorScheme.primary, Colors.white, 0.18)!,
+                              theme.colorScheme.primary,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(7.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
-                        child: Icon(
-                          Icons.sticky_note_2,
-                          color: theme.primaryColor,
-                          size: 20,
+                        child: const Icon(
+                          CupertinoIcons.doc_text_fill,
+                          color: Colors.white,
+                          size: 15,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 9),
                       Text(
                         'GümüşNot',
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                          letterSpacing: -0.3,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15.5,
+                          letterSpacing: -0.35,
                           color: theme.colorScheme.onSurface,
                         ),
                       ),
                     ],
                   ),
-                ],
                 IconButton(
                   icon: Icon(
-                    isCollapsed
-                        ? Icons.view_sidebar_outlined
-                        : Icons.menu_open_rounded,
-                    size: 20,
+                    CupertinoIcons.sidebar_left,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                   tooltip: isCollapsed
                       ? 'Kenar Çubuğunu Genişlet'
                       : 'Kenar Çubuğunu Daralt',
+                  visualDensity: VisualDensity.compact,
                   onPressed: onToggleCollapse,
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
 
           // Navigation items
           Expanded(
@@ -148,7 +168,13 @@ class NoteDesktopSidebar extends StatelessWidget {
           ),
 
           // Sidebar Footer
-          const Divider(height: 1),
+          Divider(
+            height: 0.5,
+            thickness: 0.5,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.07)
+                : Colors.black.withValues(alpha: 0.06),
+          ),
           _buildSidebarFooter(context),
         ],
       ),
@@ -173,13 +199,13 @@ class NoteDesktopSidebar extends StatelessWidget {
         !showFavoritesOnly && selectedTag == NoteProvider.trashTag;
 
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
       children: [
-        // Main Navigation
+        _buildSectionHeader(context, 'KÜTÜPHANE'),
         _buildSidebarItem(
           context,
-          icon: Icons.article_outlined,
-          selectedIcon: Icons.article,
+          icon: CupertinoIcons.tray_full,
+          selectedIcon: CupertinoIcons.tray_full_fill,
           title: 'Tüm Notlar',
           count: totalNotesCount,
           isSelected: isAllSelected,
@@ -187,72 +213,74 @@ class NoteDesktopSidebar extends StatelessWidget {
         ),
         _buildSidebarItem(
           context,
-          icon: Icons.push_pin_outlined,
-          selectedIcon: Icons.push_pin,
+          icon: CupertinoIcons.pin,
+          selectedIcon: CupertinoIcons.pin_fill,
           title: 'Sabitlenenler',
           count: pinnedNotesCount,
           isSelected: showFavoritesOnly,
-          iconColor: Colors.amber,
+          iconColor: const Color(0xFFFF9F0A),
           onTap: onSelectFavorites,
         ),
         _buildSidebarItem(
           context,
-          icon: Icons.archive_outlined,
-          selectedIcon: Icons.archive_rounded,
+          icon: CupertinoIcons.archivebox,
+          selectedIcon: CupertinoIcons.archivebox_fill,
           title: 'Arşiv',
           count: archivedNotesCount,
           isSelected: isArchiveSelected,
-          iconColor: Colors.blueGrey,
+          iconColor: const Color(0xFF8E8E93),
           onTap: () => onSelectTag('arsiv'),
         ),
         _buildSidebarItem(
           context,
-          icon: Icons.delete_outline_rounded,
-          selectedIcon: Icons.delete_rounded,
+          icon: CupertinoIcons.trash,
+          selectedIcon: CupertinoIcons.trash_fill,
           title: 'Çöp Kutusu',
           count: trashedNotesCount,
           isSelected: isTrashSelected,
-          iconColor: Colors.redAccent,
+          iconColor: const Color(0xFFFF3B30),
           onTap: () => onSelectTag(NoteProvider.trashTag),
         ),
 
         const SizedBox(height: 16),
-        // Modules Section
         _buildSectionHeader(context, 'MODÜLLER'),
         _buildSidebarItem(
           context,
-          icon: Icons.hub_outlined,
+          icon: CupertinoIcons.sparkles,
           title: 'Zihin Haritası',
-          iconColor: Colors.indigoAccent,
+          iconColor: const Color(0xFF5856D6),
           onTap: () => Navigator.of(context).pushNamed('/graph'),
         ),
         _buildSidebarItem(
           context,
-          icon: Icons.calendar_month_outlined,
+          icon: CupertinoIcons.calendar,
           title: 'Takvim & Günlük',
-          iconColor: Colors.orangeAccent,
+          iconColor: const Color(0xFFFF3B30),
           onTap: () => Navigator.of(context).pushNamed('/calendar'),
         ),
 
         const SizedBox(height: 16),
-        // Folders Section
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             _buildSectionHeader(context, 'KLASÖRLER'),
             IconButton(
-              icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+              icon: Icon(
+                CupertinoIcons.folder_badge_plus,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               tooltip: 'Yeni Klasör',
-              padding: EdgeInsets.zero,
+              padding: const EdgeInsets.all(4),
               constraints: const BoxConstraints(),
               onPressed: onCreateFolder,
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         if (folderList.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Text(
               'Henüz klasör yok',
               style: TextStyle(fontSize: 12, color: theme.disabledColor),
@@ -268,10 +296,12 @@ class NoteDesktopSidebar extends StatelessWidget {
                 (onRenameFolder != null || onDeleteFolder != null);
             final item = _buildSidebarItem(
               context,
-              icon: isSelected ? Icons.folder_open : Icons.folder_outlined,
+              icon: CupertinoIcons.folder,
+              selectedIcon: CupertinoIcons.folder_fill,
               title: folder,
               count: count,
               isSelected: isSelected,
+              iconColor: theme.colorScheme.primary,
               onTap: () => onSelectFolder(folder),
               trailing: canManageFolder
                   ? PopupMenuButton<String>(
@@ -279,7 +309,7 @@ class NoteDesktopSidebar extends StatelessWidget {
                       iconSize: 15,
                       tooltip: 'Klasör Seçenekleri',
                       icon: Icon(
-                        Icons.more_horiz,
+                        CupertinoIcons.ellipsis_circle,
                         size: 15,
                         color: theme.colorScheme.onSurface
                             .withValues(alpha: 0.45),
@@ -300,7 +330,7 @@ class NoteDesktopSidebar extends StatelessWidget {
                           value: 'delete',
                           child: Text(
                             'Klasörü Sil',
-                            style: TextStyle(color: Colors.red),
+                            style: TextStyle(color: Color(0xFFFF3B30)),
                           ),
                         ),
                       ],
@@ -325,7 +355,7 @@ class NoteDesktopSidebar extends StatelessWidget {
                     border: isHovered
                         ? Border.all(
                             color: theme.colorScheme.primary,
-                            width: 1.5,
+                            width: 1.2,
                           )
                         : null,
                   ),
@@ -336,12 +366,11 @@ class NoteDesktopSidebar extends StatelessWidget {
           }),
 
         const SizedBox(height: 16),
-        // Tags Section
         _buildSectionHeader(context, 'ETİKETLER'),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         if (tagFreq.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Text(
               'Henüz etiket yok',
               style: TextStyle(fontSize: 12, color: theme.disabledColor),
@@ -352,7 +381,7 @@ class NoteDesktopSidebar extends StatelessWidget {
             final isSelected = !showFavoritesOnly && selectedTag == entry.key;
             return _buildSidebarItem(
               context,
-              icon: Icons.tag_rounded,
+              icon: CupertinoIcons.number,
               title: '#${entry.key}',
               count: entry.value,
               isSelected: isSelected,
@@ -379,12 +408,15 @@ class NoteDesktopSidebar extends StatelessWidget {
     return SingleChildScrollView(
       child: Column(
         children: [
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           IconButton(
             icon: Icon(
-              Icons.article_outlined,
+              isAllSelected
+                  ? CupertinoIcons.tray_full_fill
+                  : CupertinoIcons.tray_full,
+              size: 19,
               color: isAllSelected
-                  ? theme.primaryColor
+                  ? theme.colorScheme.primary
                   : theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
             tooltip: 'Tüm Notlar',
@@ -392,9 +424,12 @@ class NoteDesktopSidebar extends StatelessWidget {
           ),
           IconButton(
             icon: Icon(
-              Icons.push_pin_outlined,
+              showFavoritesOnly
+                  ? CupertinoIcons.pin_fill
+                  : CupertinoIcons.pin,
+              size: 19,
               color: showFavoritesOnly
-                  ? Colors.amber
+                  ? const Color(0xFFFF9F0A)
                   : theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
             tooltip: 'Sabitlenenler ($pinnedCount)',
@@ -402,9 +437,12 @@ class NoteDesktopSidebar extends StatelessWidget {
           ),
           IconButton(
             icon: Icon(
-              Icons.archive_outlined,
+              isArchiveSelected
+                  ? CupertinoIcons.archivebox_fill
+                  : CupertinoIcons.archivebox,
+              size: 19,
               color: isArchiveSelected
-                  ? theme.primaryColor
+                  ? theme.colorScheme.primary
                   : theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
             tooltip: 'Arşiv ($archivedCount)',
@@ -412,23 +450,36 @@ class NoteDesktopSidebar extends StatelessWidget {
           ),
           IconButton(
             icon: Icon(
-              Icons.delete_outline_rounded,
+              isTrashSelected
+                  ? CupertinoIcons.trash_fill
+                  : CupertinoIcons.trash,
+              size: 19,
               color: isTrashSelected
-                  ? Colors.redAccent
+                  ? const Color(0xFFFF3B30)
                   : theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
             tooltip: 'Çöp Kutusu ($trashedCount)',
             onPressed: () => onSelectTag(NoteProvider.trashTag),
           ),
-          const Divider(indent: 12, endIndent: 12),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: Divider(indent: 14, endIndent: 14, height: 1),
+          ),
           IconButton(
-            icon: const Icon(Icons.hub_outlined, color: Colors.indigoAccent),
+            icon: const Icon(
+              CupertinoIcons.sparkles,
+              size: 19,
+              color: Color(0xFF5856D6),
+            ),
             tooltip: 'Zihin Haritası',
             onPressed: () => Navigator.of(context).pushNamed('/graph'),
           ),
-          const Divider(indent: 12, endIndent: 12),
           IconButton(
-            icon: const Icon(Icons.create_new_folder_outlined),
+            icon: Icon(
+              CupertinoIcons.folder_badge_plus,
+              size: 19,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             tooltip: 'Yeni Klasör',
             onPressed: onCreateFolder,
           ),
@@ -438,11 +489,16 @@ class NoteDesktopSidebar extends StatelessWidget {
   }
 
   Widget _buildSidebarFooter(BuildContext context) {
+    final theme = Theme.of(context);
     if (isCollapsed) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: IconButton(
-          icon: const Icon(Icons.settings_outlined),
+          icon: Icon(
+            CupertinoIcons.gear,
+            size: 20,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           tooltip: 'Ayarlar',
           onPressed: () => Navigator.of(context).pushNamed('/settings'),
         ),
@@ -451,14 +507,10 @@ class NoteDesktopSidebar extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: ListTile(
-        dense: true,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        leading: const Icon(Icons.settings_outlined, size: 20),
-        title: const Text(
-          'Ayarlar',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        ),
+      child: _buildSidebarItem(
+        context,
+        icon: CupertinoIcons.gear,
+        title: 'Ayarlar',
         onTap: () => Navigator.of(context).pushNamed('/settings'),
       ),
     );
@@ -478,76 +530,72 @@ class NoteDesktopSidebar extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final effectiveColor = isSelected
-        ? theme.primaryColor
-        : (iconColor ?? theme.colorScheme.onSurface.withValues(alpha: 0.75));
+    final effectiveIconColor = isSelected
+        ? theme.colorScheme.primary
+        : (iconColor ?? theme.colorScheme.primary.withValues(alpha: 0.85));
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? theme.primaryColor.withValues(alpha: isDark ? 0.16 : 0.08)
-              : Colors.transparent,
+    final selectedBg = isDark
+        ? Colors.white.withValues(alpha: 0.11)
+        : Colors.black.withValues(alpha: 0.065);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          border: isSelected
-              ? Border.all(
-                  color: theme.primaryColor.withValues(alpha: isDark ? 0.3 : 0.2),
-                  width: 1,
-                )
-              : null,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              isSelected && selectedIcon != null ? selectedIcon : icon,
-              size: 18,
-              color: effectiveColor,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: isSelected ? selectedBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                title,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? theme.primaryColor
-                      : theme.colorScheme.onSurface.withValues(alpha: 0.85),
+            child: Row(
+              children: [
+                Icon(
+                  isSelected && selectedIcon != null ? selectedIcon : icon,
+                  size: 17,
+                  color: effectiveIconColor,
                 ),
-              ),
-            ),
-            if (count != null) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? theme.primaryColor.withValues(alpha: 0.18)
-                      : theme.dividerColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  count.toString(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected
-                        ? theme.primaryColor
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      letterSpacing: -0.15,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                      color: isSelected
+                          ? theme.colorScheme.onSurface
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.86),
+                    ),
                   ),
                 ),
-              ),
-            ],
-            if (trailing != null) ...[
-              const SizedBox(width: 2),
-              SizedBox(width: 22, height: 22, child: trailing),
-            ],
-          ],
+                if (count != null) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    count.toString(),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w400,
+                      color: theme.colorScheme.onSurfaceVariant
+                          .withValues(alpha: isSelected ? 0.9 : 0.65),
+                    ),
+                  ),
+                ],
+                if (trailing != null) ...[
+                  const SizedBox(width: 2),
+                  SizedBox(width: 20, height: 20, child: trailing),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -555,14 +603,17 @@ class NoteDesktopSidebar extends StatelessWidget {
 
   Widget _buildSectionHeader(BuildContext context, String label) {
     return Padding(
-      padding: const EdgeInsets.only(left: 8, top: 4, bottom: 4),
+      padding: const EdgeInsets.only(left: 10, top: 4, bottom: 4),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.35,
+          color: Theme.of(context)
+              .colorScheme
+              .onSurfaceVariant
+              .withValues(alpha: 0.65),
         ),
       ),
     );

@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/core/utils/shortcut_manager.dart';
 import 'package:connected_notebook/features/security/services/biometric_service.dart';
@@ -25,6 +27,7 @@ class _LockScreenState extends State<LockScreen> {
       return NoteEncryptionService();
     }
   }
+
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isAuthenticating = false;
@@ -56,7 +59,6 @@ class _LockScreenState extends State<LockScreen> {
     setState(() {
       _canCheckBiometrics = canCheck;
       _hasMasterPassword = hasEnv;
-      // Biyometri desteklenmiyorsa ama ana parola varsa doğrudan parola alanını göster
       _showPasswordInput = !canCheck && hasEnv;
     });
 
@@ -93,7 +95,8 @@ class _LockScreenState extends State<LockScreen> {
     } else {
       setState(() {
         _isAuthenticating = false;
-        _errorMessage = 'Biyometrik doğrulama başarısız oldu veya iptal edildi.';
+        _errorMessage =
+            'Biyometrik doğrulama başarısız oldu veya iptal edildi.';
         if (_hasMasterPassword) {
           _showPasswordInput = true;
         }
@@ -120,7 +123,6 @@ class _LockScreenState extends State<LockScreen> {
       if (!mounted) return;
 
       if (isValid) {
-        // App Lock doğrulaması başarılı; kasa DEK'i oturuma açılmadan fail-closed şekilde ana ekrana geçilir
         BiometricService.setSessionUnlocked(true);
         _passwordController.clear();
         _completeUnlock();
@@ -141,6 +143,10 @@ class _LockScreenState extends State<LockScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+
     return Actions(
       actions: {
         CommandPaletteIntent: DoNothingAction(),
@@ -149,146 +155,181 @@ class _LockScreenState extends State<LockScreen> {
       child: PopScope(
         canPop: false,
         child: Scaffold(
+          backgroundColor: theme.scaffoldBackgroundColor,
           body: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(
-                      Icons.lock_outline,
-                      size: 80,
-                      color: Theme.of(context).colorScheme.primary,
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: AppleGlass(
+                  borderRadius: BorderRadius.circular(24),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black
+                          .withValues(alpha: isDark ? 0.35 : 0.06),
+                      blurRadius: 28,
+                      offset: const Offset(0, 10),
                     ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'GümüşNot Kilitli',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Notlarınıza erişmek için kimliğinizi doğrulayın',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                    const SizedBox(height: 36),
-
-                    if (_isAuthenticating)
-                      const Center(child: CircularProgressIndicator())
-                    else ...[
-                      if (_canCheckBiometrics) ...[
-                        ElevatedButton.icon(
-                          onPressed: _checkBiometricAuth,
-                          icon: const Icon(Icons.fingerprint),
-                          label: const Text('Windows Hello / Biyometri ile Aç'),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                  ],
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: primary.withValues(
+                              alpha: isDark ? 0.18 : 0.10,
                             ),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            CupertinoIcons.lock_shield_fill,
+                            size: 36,
+                            color: primary,
                           ),
                         ),
-                        if (_hasMasterPassword && !_showPasswordInput) ...[
-                          const SizedBox(height: 12),
-                          TextButton.icon(
-                            onPressed: () {
-                              setState(() {
-                                _showPasswordInput = true;
-                              });
-                            },
-                            icon: const Icon(Icons.password),
-                            label: const Text('Kasa Parolası ile Kilidi Aç'),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'GümüşNot Kilitli',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 22,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Notlarınıza erişmek için kimliğinizi doğrulayın',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      if (_isAuthenticating)
+                        const Center(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: CupertinoActivityIndicator(radius: 12),
                           ),
-                        ],
-                      ],
-
-                      if (_showPasswordInput && _hasMasterPassword) ...[
-                        if (_canCheckBiometrics) const SizedBox(height: 16),
-                        TextField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          autofocus: !_canCheckBiometrics,
-                          decoration: InputDecoration(
-                            labelText: 'Kasa Ana Parolası',
-                            prefixIcon: const Icon(Icons.key_outlined),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                        )
+                      else ...[
+                        if (_canCheckBiometrics) ...[
+                          FilledButton.icon(
+                            onPressed: _checkBiometricAuth,
+                            icon: const Icon(Icons.fingerprint, size: 20),
+                            label:
+                                const Text('Touch ID / Windows Hello ile Aç'),
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
+                            ),
+                          ),
+                          if (_hasMasterPassword && !_showPasswordInput) ...[
+                            const SizedBox(height: 10),
+                            TextButton(
                               onPressed: () {
                                 setState(() {
-                                  _obscurePassword = !_obscurePassword;
+                                  _showPasswordInput = true;
                                 });
                               },
+                              child: const Text('Parola Gir...'),
                             ),
-                            border: OutlineInputBorder(
+                          ],
+                        ],
+                        if (_showPasswordInput && _hasMasterPassword) ...[
+                          if (_canCheckBiometrics) const SizedBox(height: 14),
+                          TextField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            autofocus: !_canCheckBiometrics,
+                            decoration: InputDecoration(
+                              hintText: 'Kasa Ana Parolası',
+                              prefixIcon: const Icon(
+                                CupertinoIcons.lock,
+                                size: 18,
+                              ),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? CupertinoIcons.eye_slash
+                                      : CupertinoIcons.eye,
+                                  size: 18,
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                              ),
+                            ),
+                            onSubmitted: (_) => _unlockWithMasterPassword(),
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton(
+                            onPressed: _unlockWithMasterPassword,
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('Kilidi Aç'),
+                          ),
+                        ],
+                        if (!_canCheckBiometrics && !_hasMasterPassword)
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.error
+                                  .withValues(alpha: 0.10),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                          ),
-                          onSubmitted: (_) => _unlockWithMasterPassword(),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: _unlockWithMasterPassword,
-                          icon: const Icon(Icons.lock_open),
-                          label: const Text('Parola ile Kilidi Aç'),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      if (!_canCheckBiometrics && !_hasMasterPassword) ...[
-                        Card(
-                          color: Theme.of(context).colorScheme.errorContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
                             child: Row(
                               children: [
                                 Icon(
-                                  Icons.warning_amber_rounded,
-                                  color: Theme.of(context).colorScheme.onErrorContainer,
+                                  CupertinoIcons.exclamationmark_triangle_fill,
+                                  color: theme.colorScheme.error,
+                                  size: 20,
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'Bu cihazda Windows Hello / biyometrik kilit veya kasa ana parolası tanımlı değil.',
+                                    'Bu cihazda biyometrik kilit veya kasa ana parolası tanımlı değil.',
                                     style: TextStyle(
-                                      color: Theme.of(context).colorScheme.onErrorContainer,
-                                      fontSize: 13,
+                                      color: theme.colorScheme.error,
+                                      fontSize: 12.5,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                      ],
+                      if (_errorMessage.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          _errorMessage,
+                          style: TextStyle(
+                            color: theme.colorScheme.error,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ],
-
-                    if (_errorMessage.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        _errorMessage,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),

@@ -250,7 +250,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
 
   Widget _buildMobileLayout() {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: _buildAppBar(isSplitView: false),
       drawer: _buildDrawer(),
       body: Column(
@@ -264,7 +264,7 @@ class _NoteListScreenState extends State<NoteListScreen> {
         onLongPress: () => _createNote(showTemplatePicker: true),
         tooltip: 'Yeni Not (Uzun bas: Şablondan Oluştur)',
         label: const Text('Yeni Not'),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.edit_note_rounded, size: 20),
       ),
     );
   }
@@ -779,79 +779,88 @@ class _NoteListScreenState extends State<NoteListScreen> {
   }
 
   PreferredSizeWidget _buildAppBar({bool isSplitView = false}) {
+    final theme = Theme.of(context);
     return AppBar(
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Flexible(
+          Flexible(
             child: Text(
               'GümüşNot',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
+                fontSize: 24,
+                letterSpacing: -0.6,
+                color: theme.colorScheme.onSurface,
               ),
             ),
           ),
-          // Command Palette Hint (Only show on wide screens, e.g. Desktop Split View)
           if (isSplitView && MediaQuery.of(context).size.width > 900) ...[
-             const SizedBox(width: 12),
-             Container(
-               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-               decoration: BoxDecoration(
-                 color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
-                 borderRadius: BorderRadius.circular(4),
-                 border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.2)),
-               ),
-               child: Row(
-                 mainAxisSize: MainAxisSize.min,
-                 children: [
-                   Icon(Icons.keyboard_command_key, size: 12, color: Theme.of(context).disabledColor),
-                   const SizedBox(width: 4),
-                   Text(
-                     'Ctrl+K',
-                     style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.bold),
-                   ),
-                 ],
-               ),
-             ),
-          ]
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+              decoration: BoxDecoration(
+                color: theme.dividerColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '⌘K',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: theme.disabledColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
-      backgroundColor: Colors.transparent,
+      backgroundColor: theme.scaffoldBackgroundColor,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
-      foregroundColor: Theme.of(context).textTheme.titleLarge?.color,
+      foregroundColor: theme.colorScheme.onSurface,
+      iconTheme: IconThemeData(color: theme.colorScheme.primary, size: 22),
       automaticallyImplyLeading: !isSplitView,
       actions: [
-        // Responsive Actions: Hide some on smaller screens or if crowded
         IconButton(
-          icon: const Icon(Icons.search),
+          icon: const Icon(Icons.search_rounded, size: 22),
           tooltip: 'Komut Paleti / Arama',
           onPressed: _showCommandPalette,
         ),
         IconButton(
-          icon: const Icon(Icons.calendar_month_outlined),
+          icon: const Icon(Icons.calendar_today_rounded, size: 20),
           tooltip: 'Takvim & Günlük',
           onPressed: () => Navigator.of(context).pushNamed('/calendar'),
         ),
         if (MediaQuery.of(context).size.width > 600)
           IconButton(
-            icon: const Icon(Icons.shuffle),
+            icon: const Icon(Icons.shuffle_rounded, size: 20),
             tooltip: 'Rastgele Not',
             onPressed: _openRandomNote,
           ),
         IconButton(
-          icon: Icon(_isTimelineView ? Icons.timeline : (_isGridView ? Icons.view_list_rounded : Icons.grid_view_rounded)),
-          tooltip: _isTimelineView ? 'Zaman Çizelgesi' : (_isGridView ? 'Liste Görünümü' : 'Izgara Görünümü'),
+          icon: Icon(
+            _isTimelineView
+                ? Icons.timeline_rounded
+                : (_isGridView
+                    ? Icons.view_agenda_outlined
+                    : Icons.grid_view_rounded),
+            size: 20,
+          ),
+          tooltip: _isTimelineView
+              ? 'Zaman Çizelgesi'
+              : (_isGridView ? 'Liste Görünümü' : 'Izgara Görünümü'),
           onPressed: () {
             setState(() {
               if (_isTimelineView) {
-                 _isTimelineView = false;
-                 _isGridView = true; // Timeline -> Grid
+                _isTimelineView = false;
+                _isGridView = true;
               } else if (_isGridView) {
-                 _isGridView = false; // Grid -> List
+                _isGridView = false;
               } else {
-                 _isTimelineView = true; // List -> Timeline
+                _isTimelineView = true;
               }
             });
           },
@@ -863,94 +872,177 @@ class _NoteListScreenState extends State<NoteListScreen> {
           ),
         if (!isSplitView)
           IconButton(
-            icon: const Icon(Icons.settings_rounded),
+            icon: const Icon(Icons.tune_rounded, size: 21),
             onPressed: () => Navigator.of(context).pushNamed('/settings'),
             tooltip: 'Ayarlar',
           )
         else
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded),
+            icon: const Icon(Icons.more_horiz_rounded),
             onSelected: (value) {
-              if (value == 'settings') Navigator.of(context).pushNamed('/settings');
+              if (value == 'settings') {
+                Navigator.of(context).pushNamed('/settings');
+              }
               if (value == 'batch_export') _showBatchExport();
               if (value == 'tag_management') _showTagManagement();
               if (value == 'templates') _showTemplates();
             },
-            itemBuilder: (context) => [
-              const PopupMenuItem(value: 'templates', child: Text('Not Şablonları')),
-              const PopupMenuItem(value: 'tag_management', child: Text('Etiket Yönetimi')),
-              const PopupMenuItem(value: 'batch_export', child: Text('Toplu Dışa Aktar')),
-              const PopupMenuItem(value: 'settings', child: Text('Ayarlar')),
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'templates', child: Text('Not Şablonları')),
+              PopupMenuItem(
+                value: 'tag_management',
+                child: Text('Etiket Yönetimi'),
+              ),
+              PopupMenuItem(
+                value: 'batch_export',
+                child: Text('Toplu Dışa Aktar'),
+              ),
+              PopupMenuItem(value: 'settings', child: Text('Ayarlar')),
             ],
           ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
       ],
     );
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.edit_note_rounded, size: 72, color: Theme.of(context).dividerColor),
-            const SizedBox(height: 16),
-            Text(
-              'Bir not seçin veya yeni oluşturun',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).textTheme.bodyMedium?.color,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+
+    return Container(
+      color: isDark ? const Color(0xFF19191C) : Colors.white,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                ElevatedButton.icon(
-                  onPressed: () => _createNote(),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Yeni Not'),
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.05)
+                        : const Color(0xFFF2F2F7),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.05),
+                      width: 0.5,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.edit_note_rounded,
+                    size: 34,
+                    color: primary.withValues(alpha: 0.85),
+                  ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: _openDailyNote,
-                  icon: const Icon(Icons.today, size: 18),
-                  label: const Text('Bugünün Notu'),
+                const SizedBox(height: 18),
+                Text(
+                  'Bir not seçin veya yeni oluşturun',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 20,
+                    letterSpacing: -0.45,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: _openRandomNote,
-                  icon: const Icon(Icons.shuffle, size: 18),
-                  label: const Text('Rastgele Not'),
+                const SizedBox(height: 8),
+                Text(
+                  'Fikirlerinizi yakalayın, bağlantılar kurun ve odaklanın.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 13.5,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => _createNote(),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Yeni Not'),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _openDailyNote,
+                      icon: const Icon(Icons.today_rounded, size: 17),
+                      label: const Text('Bugünün Notu'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _openRandomNote,
+                      icon: const Icon(Icons.shuffle_rounded, size: 17),
+                      label: const Text('Rastgele Not'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 28),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.03)
+                        : const Color(0xFFF5F5F7),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.black.withValues(alpha: 0.04),
+                      width: 0.5,
+                    ),
+                  ),
+                  child: Text(
+                    '“$_quoteOfTheDay”',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: theme.colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.8),
+                    ),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 28),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 32),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).primaryColor.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Theme.of(context).primaryColor.withValues(alpha: 0.1)),
-              ),
-              child: Column(
-                children: [
-                  Icon(Icons.format_quote, color: Theme.of(context).primaryColor, size: 20),
-                  const SizedBox(height: 8),
-                  Text(
-                    _quoteOfTheDay,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontStyle: FontStyle.italic,
-                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

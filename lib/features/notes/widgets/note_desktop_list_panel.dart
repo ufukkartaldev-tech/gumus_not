@@ -1,7 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:connected_notebook/features/notes/widgets/custom_widgets.dart';
 
-/// Middle note-list column in the desktop workbench layout.
+/// Middle note-list column in the macOS Apple Notes-inspired workbench layout.
 class NoteDesktopListPanel extends StatelessWidget {
   const NoteDesktopListPanel({
     super.key,
@@ -38,23 +39,30 @@ class NoteDesktopListPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final panelBg = isDark ? const Color(0xFF141416) : Colors.white;
+    final borderSide = BorderSide(
+      color: isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.black.withValues(alpha: 0.07),
+      width: 0.5,
+    );
 
     if (isCollapsed) {
       return Container(
         width: 44,
         decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
-          border: Border(
-            right: BorderSide(
-              color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
-            ),
-          ),
+          color: panelBg,
+          border: Border(right: borderSide),
         ),
         child: Column(
           children: [
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             IconButton(
-              icon: const Icon(Icons.last_page_rounded, size: 20),
+              icon: Icon(
+                CupertinoIcons.chevron_right_2,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               tooltip: 'Not Listesini Göster (Ctrl+Shift+L)',
               onPressed: onToggleCollapse,
             ),
@@ -64,11 +72,11 @@ class NoteDesktopListPanel extends StatelessWidget {
               child: Text(
                 'NOTLAR',
                 style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 10.5,
+                  letterSpacing: 1.6,
+                  fontWeight: FontWeight.w600,
                   color: theme.colorScheme.onSurfaceVariant
-                      .withValues(alpha: 0.6),
+                      .withValues(alpha: 0.55),
                 ),
               ),
             ),
@@ -97,24 +105,19 @@ class NoteDesktopListPanel extends StatelessWidget {
     }
 
     return Container(
-      width: 320,
+      width: 316,
       decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        border: Border(
-          right: BorderSide(
-            color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
-          ),
-        ),
+        color: panelBg,
+        border: Border(right: borderSide),
       ),
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Row(
@@ -123,10 +126,11 @@ class NoteDesktopListPanel extends StatelessWidget {
                             child: Text(
                               filterLabel,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 15,
+                              style: TextStyle(
+                                fontSize: 16.5,
                                 fontWeight: FontWeight.w700,
-                                letterSpacing: -0.2,
+                                letterSpacing: -0.4,
+                                color: theme.colorScheme.onSurface,
                               ),
                             ),
                           ),
@@ -135,14 +139,11 @@ class NoteDesktopListPanel extends StatelessWidget {
                             InkWell(
                               onTap: onClearFilters,
                               borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: theme.dividerColor
-                                      .withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.close, size: 13),
+                              child: Icon(
+                                CupertinoIcons.xmark_circle_fill,
+                                size: 16,
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.65),
                               ),
                             ),
                           ],
@@ -151,64 +152,84 @@ class NoteDesktopListPanel extends StatelessWidget {
                     ),
                     ...trailingHeaderActions,
                     IconButton(
-                      icon: const Icon(
-                        Icons.center_focus_strong_outlined,
-                        size: 18,
+                      icon: Icon(
+                        CupertinoIcons.arrow_up_left_arrow_down_right,
+                        size: 15,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                       tooltip: 'Zen Odak Modu (F11)',
                       onPressed: onToggleZenMode,
                       visualDensity: VisualDensity.compact,
                     ),
                     IconButton(
-                      icon: const Icon(Icons.first_page_rounded, size: 20),
+                      icon: Icon(
+                        CupertinoIcons.chevron_left_2,
+                        size: 15,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                       tooltip: 'Listeyi Daralt (Ctrl+Shift+L)',
                       onPressed: onToggleCollapse,
                       visualDensity: VisualDensity.compact,
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 CustomSearchBar(
-                  hintText: 'Notlarda ara... (Ctrl+K)',
+                  hintText: 'Ara (⌘K)',
                   controller: searchController,
                   onChanged: onSearchChanged,
+                  compact: true,
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
+                      child: FilledButton.icon(
                         onPressed: onCreateNote,
-                        icon: const Icon(Icons.add, size: 16),
+                        icon: const Icon(
+                          CupertinoIcons.square_pencil,
+                          size: 16,
+                        ),
                         label: const Text(
                           'Yeni Not',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
                           ),
                         ),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          minimumSize: const Size(0, 34),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(9),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    IconButton(
-                      icon: const Icon(Icons.today, size: 18),
-                      tooltip: 'Bugünün Notu',
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          side: BorderSide(
-                            color: theme.dividerColor.withValues(alpha: 0.2),
+                    SizedBox(
+                      height: 34,
+                      width: 34,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          CupertinoIcons.calendar_today,
+                          size: 17,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        tooltip: 'Bugünün Notu',
+                        style: IconButton.styleFrom(
+                          backgroundColor: isDark
+                              ? const Color(0xFF767680).withValues(alpha: 0.24)
+                              : const Color(0xFF767680).withValues(alpha: 0.10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9),
                           ),
                         ),
+                        onPressed: onOpenDailyNote,
                       ),
-                      onPressed: onOpenDailyNote,
                     ),
                   ],
                 ),
@@ -216,8 +237,9 @@ class NoteDesktopListPanel extends StatelessWidget {
             ),
           ),
           Divider(
-            height: 1,
-            color: theme.dividerColor.withValues(alpha: isDark ? 0.08 : 0.12),
+            height: 0.5,
+            thickness: 0.5,
+            color: borderSide.color,
           ),
           Expanded(child: noteListChild),
         ],

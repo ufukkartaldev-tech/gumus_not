@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 
-/// Floating accessory bar designed to sit above the keyboard on mobile
-/// and floating formatting bubble on desktop.
+/// Frosted-glass Apple Notes accessory bar above the keyboard on mobile
+/// and floating contextual selection bubble on desktop.
 class FloatingAccessoryBar extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -37,14 +39,20 @@ class FloatingAccessoryBar extends StatelessWidget {
     }
 
     if (selection.isCollapsed) {
-      final newText = text.replaceRange(selection.start, selection.end, '$prefix$suffix');
+      final newText =
+          text.replaceRange(selection.start, selection.end, '$prefix$suffix');
       controller.value = TextEditingValue(
         text: newText,
-        selection: TextSelection.collapsed(offset: selection.start + prefix.length),
+        selection:
+            TextSelection.collapsed(offset: selection.start + prefix.length),
       );
     } else {
       final selectedText = selection.textInside(text);
-      final newText = text.replaceRange(selection.start, selection.end, '$prefix$selectedText$suffix');
+      final newText = text.replaceRange(
+        selection.start,
+        selection.end,
+        '$prefix$selectedText$suffix',
+      );
       controller.value = TextEditingValue(
         text: newText,
         selection: TextSelection(
@@ -86,179 +94,168 @@ class FloatingAccessoryBar extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1F24) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08),
-            width: 0.8,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
+    return AppleGlass(
+      borderRadius: BorderRadius.circular(24),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.10),
+          blurRadius: 22,
+          offset: const Offset(0, 8),
         ),
+      ],
+      child: SizedBox(
+        height: 46,
         child: ListView(
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           children: [
-              // [ B ] Bold
-              _AccessoryButton(
-                label: 'B',
-                tooltip: 'Kalın (**bold**)',
-                textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                onPressed: () => wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '**',
-                  suffix: '**',
-                ),
+            _AccessoryButton(
+              label: 'B',
+              tooltip: 'Kalın (**bold**)',
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 15.5,
               ),
-              // [ I ] Italic
-              _AccessoryButton(
-                label: 'I',
-                tooltip: 'İtalik (*italic*)',
-                textStyle: const TextStyle(
-                  fontStyle: FontStyle.italic,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-                onPressed: () => wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '*',
-                  suffix: '*',
-                ),
+              onPressed: () => wrapOrInsert(
+                controller: controller,
+                focusNode: focusNode,
+                prefix: '**',
+                suffix: '**',
               ),
-              const _AccessoryDivider(),
-              // [ H1 ] Heading 1
-              _AccessoryButton(
-                label: 'H1',
-                tooltip: 'Başlık 1 (# )',
-                textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                onPressed: () => insertAtLineStart(
-                  controller: controller,
-                  focusNode: focusNode,
-                  linePrefix: '# ',
-                ),
+            ),
+            _AccessoryButton(
+              label: 'I',
+              tooltip: 'İtalik (*italic*)',
+              textStyle: const TextStyle(
+                fontStyle: FontStyle.italic,
+                fontWeight: FontWeight.w700,
+                fontSize: 15.5,
               ),
-              // [ H2 ] Heading 2
-              _AccessoryButton(
-                label: 'H2',
-                tooltip: 'Başlık 2 (## )',
-                textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                onPressed: () => insertAtLineStart(
-                  controller: controller,
-                  focusNode: focusNode,
-                  linePrefix: '## ',
-                ),
+              onPressed: () => wrapOrInsert(
+                controller: controller,
+                focusNode: focusNode,
+                prefix: '*',
+                suffix: '*',
               ),
-              const _AccessoryDivider(),
-              // [ [[ ]] ] WikiLink
-              _AccessoryButton(
-                label: '[[ ]]',
-                tooltip: 'Bağlantı ([[Not]])',
-                textStyle: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  color: theme.colorScheme.primary,
-                ),
-                onPressed: () => wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '[[',
-                  suffix: ']]',
-                ),
+            ),
+            const _AccessoryDivider(),
+            _AccessoryButton(
+              label: 'H1',
+              tooltip: 'Başlık 1 (# )',
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
               ),
-              // [ - [ ] ] Checklist
-              _AccessoryButton(
-                icon: Icons.check_box_outlined,
-                tooltip: 'Görev Kutusu (- [ ] )',
-                onPressed: () => insertAtLineStart(
-                  controller: controller,
-                  focusNode: focusNode,
-                  linePrefix: '- [ ] ',
-                ),
+              onPressed: () => insertAtLineStart(
+                controller: controller,
+                focusNode: focusNode,
+                linePrefix: '# ',
               ),
-              // [ Liste ] Bullet List
-              _AccessoryButton(
-                icon: Icons.format_list_bulleted_rounded,
-                tooltip: 'Madde İşareti (- )',
-                onPressed: () => insertAtLineStart(
-                  controller: controller,
-                  focusNode: focusNode,
-                  linePrefix: '- ',
-                ),
+            ),
+            _AccessoryButton(
+              label: 'H2',
+              tooltip: 'Başlık 2 (## )',
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13.5,
               ),
-              const _AccessoryDivider(),
-              // [ Görsel ] Image
-              _AccessoryButton(
-                icon: Icons.image_rounded,
-                tooltip: 'Görsel Ekle',
-                onPressed: () {
-                  HapticFeedback.selectionClick();
-                  onPickImage();
-                },
+              onPressed: () => insertAtLineStart(
+                controller: controller,
+                focusNode: focusNode,
+                linePrefix: '## ',
               ),
-              // [ $fx ] Math Formula
-              _AccessoryButton(
-                label: r'$fx',
-                tooltip: r'Matematik Denklemi ($fx$)',
-                textStyle: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  fontFamily: 'monospace',
-                  color: isDark ? Colors.purpleAccent.shade100 : Colors.deepPurple,
-                ),
-                onPressed: () {
-                  if (onToggleMathSheet != null) {
-                    onToggleMathSheet!();
-                  } else {
-                    wrapOrInsert(
-                      controller: controller,
-                      focusNode: focusNode,
-                      prefix: r'$',
-                      suffix: r'$',
-                    );
-                  }
-                },
+            ),
+            const _AccessoryDivider(),
+            _AccessoryButton(
+              label: '[[ ]]',
+              tooltip: 'Bağlantı ([[Not]])',
+              textStyle: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+                color: theme.colorScheme.primary,
               ),
-              const _AccessoryDivider(),
-              // Extra: Quote
-              _AccessoryButton(
-                icon: Icons.format_quote_rounded,
-                tooltip: 'Alıntı (> )',
-                onPressed: () => insertAtLineStart(
-                  controller: controller,
-                  focusNode: focusNode,
-                  linePrefix: '> ',
-                ),
+              onPressed: () => wrapOrInsert(
+                controller: controller,
+                focusNode: focusNode,
+                prefix: '[[',
+                suffix: ']]',
               ),
-              // Extra: Code
-              _AccessoryButton(
-                icon: Icons.code_rounded,
-                tooltip: 'Kod (`kod`)',
-                onPressed: () => wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '`',
-                  suffix: '`',
-                ),
+            ),
+            _AccessoryButton(
+              icon: CupertinoIcons.checkmark_circle,
+              tooltip: 'Görev Kutusu (- [ ] )',
+              onPressed: () => insertAtLineStart(
+                controller: controller,
+                focusNode: focusNode,
+                linePrefix: '- [ ] ',
               ),
-              // Extra: Hide keyboard
-              _AccessoryButton(
-                icon: Icons.keyboard_hide_rounded,
-                tooltip: 'Klavyeyi Gizle',
-                onPressed: () => focusNode.unfocus(),
+            ),
+            _AccessoryButton(
+              icon: CupertinoIcons.list_bullet,
+              tooltip: 'Madde İşareti (- )',
+              onPressed: () => insertAtLineStart(
+                controller: controller,
+                focusNode: focusNode,
+                linePrefix: '- ',
               ),
+            ),
+            const _AccessoryDivider(),
+            _AccessoryButton(
+              icon: CupertinoIcons.photo,
+              tooltip: 'Görsel Ekle',
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                onPickImage();
+              },
+            ),
+            _AccessoryButton(
+              label: r'$fx',
+              tooltip: r'Matematik Denklemi ($fx$)',
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
+                fontFamily: 'monospace',
+                color: Color(0xFFAF52DE),
+              ),
+              onPressed: () {
+                if (onToggleMathSheet != null) {
+                  onToggleMathSheet!();
+                } else {
+                  wrapOrInsert(
+                    controller: controller,
+                    focusNode: focusNode,
+                    prefix: r'$',
+                    suffix: r'$',
+                  );
+                }
+              },
+            ),
+            const _AccessoryDivider(),
+            _AccessoryButton(
+              icon: CupertinoIcons.quote_bubble,
+              tooltip: 'Alıntı (> )',
+              onPressed: () => insertAtLineStart(
+                controller: controller,
+                focusNode: focusNode,
+                linePrefix: '> ',
+              ),
+            ),
+            _AccessoryButton(
+              icon: CupertinoIcons.chevron_left_slash_chevron_right,
+              tooltip: 'Kod (`kod`)',
+              onPressed: () => wrapOrInsert(
+                controller: controller,
+                focusNode: focusNode,
+                prefix: '`',
+                suffix: '`',
+              ),
+            ),
+            _AccessoryButton(
+              icon: CupertinoIcons.keyboard_chevron_compact_down,
+              tooltip: 'Klavyeyi Gizle',
+              onPressed: () => focusNode.unfocus(),
+            ),
           ],
         ),
       ),
@@ -266,7 +263,7 @@ class FloatingAccessoryBar extends StatelessWidget {
   }
 }
 
-/// Floating contextual format bubble on Desktop/Web when text is selected.
+/// Floating frosted format bubble on Desktop/Web when text is selected.
 class DesktopSelectionBubbleMenu extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -282,119 +279,128 @@ class DesktopSelectionBubbleMenu extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF2D2E33) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isDark ? Colors.white24 : Colors.black12,
-            width: 0.8,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
+    return AppleGlass(
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.12),
+          blurRadius: 18,
+          offset: const Offset(0, 6),
+        ),
+      ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _AccessoryButton(
+            label: 'B',
+            tooltip: 'Kalın',
+            textStyle:
+                const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+            onPressed: () => FloatingAccessoryBar.wrapOrInsert(
+              controller: controller,
+              focusNode: focusNode,
+              prefix: '**',
+              suffix: '**',
             ),
-          ],
-        ),
-        child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _AccessoryButton(
-                label: 'B',
-                tooltip: 'Kalın',
-                textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-                onPressed: () => FloatingAccessoryBar.wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '**',
-                  suffix: '**',
-                ),
-              ),
-              _AccessoryButton(
-                label: 'I',
-                tooltip: 'İtalik',
-                textStyle: const TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.bold, fontSize: 14),
-                onPressed: () => FloatingAccessoryBar.wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '*',
-                  suffix: '*',
-                ),
-              ),
-              _AccessoryButton(
-                label: 'S',
-                tooltip: 'Üstü Çizili',
-                textStyle: const TextStyle(decoration: TextDecoration.lineThrough, fontWeight: FontWeight.bold, fontSize: 14),
-                onPressed: () => FloatingAccessoryBar.wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '~~',
-                  suffix: '~~',
-                ),
-              ),
-              const _AccessoryDivider(),
-              _AccessoryButton(
-                label: 'H1',
-                tooltip: 'H1',
-                textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                onPressed: () => FloatingAccessoryBar.insertAtLineStart(
-                  controller: controller,
-                  focusNode: focusNode,
-                  linePrefix: '# ',
-                ),
-              ),
-              _AccessoryButton(
-                label: 'H2',
-                tooltip: 'H2',
-                textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                onPressed: () => FloatingAccessoryBar.insertAtLineStart(
-                  controller: controller,
-                  focusNode: focusNode,
-                  linePrefix: '## ',
-                ),
-              ),
-              const _AccessoryDivider(),
-              _AccessoryButton(
-                icon: Icons.code_rounded,
-                tooltip: 'Kod',
-                onPressed: () => FloatingAccessoryBar.wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '`',
-                  suffix: '`',
-                ),
-              ),
-              _AccessoryButton(
-                label: '[[ ]]',
-                tooltip: 'WikiLink',
-                textStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: theme.colorScheme.primary),
-                onPressed: () => FloatingAccessoryBar.wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: '[[',
-                  suffix: ']]',
-                ),
-              ),
-              _AccessoryButton(
-                label: r'$fx',
-                tooltip: 'Matematik Formülü',
-                textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.purple),
-                onPressed: () => FloatingAccessoryBar.wrapOrInsert(
-                  controller: controller,
-                  focusNode: focusNode,
-                  prefix: r'$',
-                  suffix: r'$',
-                ),
-              ),
-            ],
           ),
-        ),
-      );
+          _AccessoryButton(
+            label: 'I',
+            tooltip: 'İtalik',
+            textStyle: const TextStyle(
+              fontStyle: FontStyle.italic,
+              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
+            ),
+            onPressed: () => FloatingAccessoryBar.wrapOrInsert(
+              controller: controller,
+              focusNode: focusNode,
+              prefix: '*',
+              suffix: '*',
+            ),
+          ),
+          _AccessoryButton(
+            label: 'S',
+            tooltip: 'Üstü Çizili',
+            textStyle: const TextStyle(
+              decoration: TextDecoration.lineThrough,
+              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
+            ),
+            onPressed: () => FloatingAccessoryBar.wrapOrInsert(
+              controller: controller,
+              focusNode: focusNode,
+              prefix: '~~',
+              suffix: '~~',
+            ),
+          ),
+          const _AccessoryDivider(),
+          _AccessoryButton(
+            label: 'H1',
+            tooltip: 'H1',
+            textStyle:
+                const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+            onPressed: () => FloatingAccessoryBar.insertAtLineStart(
+              controller: controller,
+              focusNode: focusNode,
+              linePrefix: '# ',
+            ),
+          ),
+          _AccessoryButton(
+            label: 'H2',
+            tooltip: 'H2',
+            textStyle:
+                const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+            onPressed: () => FloatingAccessoryBar.insertAtLineStart(
+              controller: controller,
+              focusNode: focusNode,
+              linePrefix: '## ',
+            ),
+          ),
+          const _AccessoryDivider(),
+          _AccessoryButton(
+            icon: CupertinoIcons.chevron_left_slash_chevron_right,
+            tooltip: 'Kod',
+            onPressed: () => FloatingAccessoryBar.wrapOrInsert(
+              controller: controller,
+              focusNode: focusNode,
+              prefix: '`',
+              suffix: '`',
+            ),
+          ),
+          _AccessoryButton(
+            label: '[[ ]]',
+            tooltip: 'WikiLink',
+            textStyle: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+              color: theme.colorScheme.primary,
+            ),
+            onPressed: () => FloatingAccessoryBar.wrapOrInsert(
+              controller: controller,
+              focusNode: focusNode,
+              prefix: '[[',
+              suffix: ']]',
+            ),
+          ),
+          _AccessoryButton(
+            label: r'$fx',
+            tooltip: 'Matematik Formülü',
+            textStyle: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+              color: Color(0xFFAF52DE),
+            ),
+            onPressed: () => FloatingAccessoryBar.wrapOrInsert(
+              controller: controller,
+              focusNode: focusNode,
+              prefix: r'$',
+              suffix: r'$',
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -430,17 +436,20 @@ class _AccessoryButton extends StatelessWidget {
               child: label != null
                   ? Text(
                       label!,
-                      style: textStyle ??
-                          TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textTheme.bodyMedium?.color,
-                          ),
+                      style: (textStyle ??
+                              const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ))
+                          .copyWith(
+                        color: textStyle?.color ?? theme.colorScheme.onSurface,
+                      ),
                     )
                   : Icon(
                       icon,
-                      size: 19,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                      size: 17.5,
+                      color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.85),
                     ),
             ),
           ),
@@ -455,11 +464,14 @@ class _AccessoryDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      width: 1,
-      height: 18,
+      width: 0.5,
+      height: 16,
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-      color: Theme.of(context).dividerColor.withValues(alpha: 0.18),
+      color: isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : Colors.black.withValues(alpha: 0.12),
     );
   }
 }

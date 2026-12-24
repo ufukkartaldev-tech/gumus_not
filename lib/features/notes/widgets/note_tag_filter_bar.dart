@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:connected_notebook/features/notes/providers/note_provider.dart';
 
-/// Horizontal scrollable tag filter chips bar for the note list screen.
+/// iOS-style horizontal capsule tag filter bar without clunky Material checkmarks.
 class NoteTagFilterBar extends StatelessWidget {
   const NoteTagFilterBar({
     super.key,
@@ -17,18 +17,19 @@ class NoteTagFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<NoteProvider>(
       builder: (context, noteProvider, child) {
-        final tagFrequency = noteProvider.getTagFrequency();
+        final tagFrequency = Map<String, int>.from(noteProvider.getTagFrequency())
+          ..remove('arsiv')
+          ..remove(NoteProvider.trashTag);
 
         if (tagFrequency.isEmpty) {
           return const SizedBox.shrink();
         }
 
-        return Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
+        return SizedBox(
+          height: 44,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
             itemCount: tagFrequency.length + 1,
             itemBuilder: (context, index) {
               if (index == 0) {
@@ -39,7 +40,7 @@ class NoteTagFilterBar extends StatelessWidget {
               final count = tagFrequency[tag]!;
               return _buildTagChip(
                 context,
-                '#$tag ($count)',
+                '#$tag  $count',
                 tag,
                 selectedTag == tag,
               );
@@ -57,25 +58,36 @@ class NoteTagFilterBar extends StatelessWidget {
     bool isSelected,
   ) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+
     return Padding(
-      padding: const EdgeInsets.only(right: 8.0),
-      child: FilterChip(
-        label: Text(label),
-        selected: isSelected,
-        onSelected: (selected) => onTagSelected(selected ? tag : ''),
-        backgroundColor: theme.colorScheme.surface,
-        selectedColor: theme.primaryColor.withValues(alpha: 0.2),
-        checkmarkColor: theme.primaryColor,
-        labelStyle: TextStyle(
-          color: isSelected
-              ? theme.primaryColor
-              : theme.textTheme.bodyMedium?.color,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: isSelected ? theme.primaryColor : theme.dividerColor,
+      padding: const EdgeInsets.only(right: 7),
+      child: GestureDetector(
+        onTap: () => onTagSelected(isSelected && tag.isNotEmpty ? '' : tag),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? primary
+                : (isDark
+                    ? const Color(0xFF767680).withValues(alpha: 0.24)
+                    : const Color(0xFF767680).withValues(alpha: 0.11)),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              letterSpacing: -0.15,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              color: isSelected
+                  ? Colors.white
+                  : theme.colorScheme.onSurface.withValues(alpha: 0.8),
+            ),
           ),
         ),
       ),

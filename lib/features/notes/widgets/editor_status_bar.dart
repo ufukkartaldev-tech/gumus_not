@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:connected_notebook/core/theme/apple_glass.dart';
 
-/// Floating status pill displaying vault lock state, word/character counts,
+/// Frosted floating status capsule displaying vault state, word/character counts,
 /// and estimated reading time for the active editor buffer.
 class EditorStatusBar extends StatelessWidget {
   const EditorStatusBar({
@@ -24,31 +26,26 @@ class EditorStatusBar extends StatelessWidget {
     final readingTime = (wordCount / 200).ceil();
     final isDark = theme.brightness == Brightness.dark;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: (isDark ? const Color(0xFF1E1F24) : Colors.white)
-            .withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.dividerColor.withValues(alpha: isDark ? 0.15 : 0.25),
+    return AppleGlass(
+      borderRadius: BorderRadius.circular(18),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5.5),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.05),
+          blurRadius: 12,
+          offset: const Offset(0, 3),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      ],
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (isEncrypted) ...[
             Icon(
-              isUnlocked ? Icons.lock_open_rounded : Icons.lock_rounded,
-              size: 13,
-              color: Colors.orange,
+              isUnlocked
+                  ? CupertinoIcons.lock_open_fill
+                  : CupertinoIcons.lock_fill,
+              size: 12,
+              color: const Color(0xFFFF9F0A),
             ),
             const SizedBox(width: 5),
             Text(
@@ -56,29 +53,30 @@ class EditorStatusBar extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: Colors.orange,
+                color: Color(0xFFFF9F0A),
               ),
             ),
             Container(
               height: 10,
-              width: 1,
-              color: theme.dividerColor.withValues(alpha: 0.3),
+              width: 0.5,
+              color: theme.dividerColor.withValues(alpha: 0.4),
               margin: const EdgeInsets.symmetric(horizontal: 8),
             ),
           ],
           Text(
-            '$wordCount kelime  •  $charCount karakter',
+            '$wordCount kelime · $charCount karakter',
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w500,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           if (wordCount >= 60) ...[
             Container(
               height: 10,
-              width: 1,
-              color: theme.dividerColor.withValues(alpha: 0.3),
+              width: 0.5,
+              color: theme.dividerColor.withValues(alpha: 0.4),
               margin: const EdgeInsets.symmetric(horizontal: 8),
             ),
             Text(
@@ -86,8 +84,8 @@ class EditorStatusBar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
-                color:
-                    theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],

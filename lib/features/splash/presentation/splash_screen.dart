@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -9,7 +10,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
@@ -19,15 +21,21 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 500),
+      duration: const Duration(milliseconds: 520),
     );
 
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.7, curve: Curves.easeOut)),
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.75, curve: Curves.easeOutCubic),
+      ),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.88, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.7, curve: Curves.easeOutBack)),
+    _scaleAnimation = Tween<double>(begin: 0.94, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.85, curve: Curves.easeOutCubic),
+      ),
     );
 
     _startAnimation();
@@ -35,9 +43,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   Future<void> _startAnimation() async {
     await _controller.forward();
-    await Future.delayed(const Duration(milliseconds: 150)); // Brief hold
+    await Future.delayed(const Duration(milliseconds: 140));
     if (mounted) {
-      widget.onInitialized(); // Navigate
+      widget.onInitialized();
     }
   }
 
@@ -49,8 +57,13 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0E14), // Dark background
+      backgroundColor:
+          isDark ? const Color(0xFF0A0A0C) : const Color(0xFFF5F5F7),
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,
@@ -62,50 +75,55 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Icon Composition
                     Container(
-                      width: 120,
-                      height: 120,
+                      width: 96,
+                      height: 96,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color.lerp(primary, Colors.white, 0.16)!,
+                            primary,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(24),
                         boxShadow: [
-                           BoxShadow(
-                             color: Colors.blue.withValues(alpha: 0.2),
-                             blurRadius: 30,
-                             spreadRadius: 5,
-                           )
-                        ]
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Icon(Icons.menu_book_rounded, size: 64, color: Colors.blueGrey.shade200),
-                          Positioned(
-                             right: 24,
-                             bottom: 24,
-                             child: Icon(Icons.hub_rounded, size: 32, color: Colors.blue.shade400),
-                          )
+                          BoxShadow(
+                            color: primary.withValues(alpha: isDark ? 0.28 : 0.22),
+                            blurRadius: 28,
+                            offset: const Offset(0, 10),
+                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 32),
-                    // Title
-                    Text(
-                      'GümüşNot',
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                      child: const Icon(
+                        CupertinoIcons.doc_text_fill,
+                        size: 46,
                         color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.5,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 24),
                     Text(
-                      'Fikirlerinizi Bağlayın',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Colors.white54,
-                        letterSpacing: 0.5,
+                      'GümüşNot',
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.8,
+                        color: isDark
+                            ? const Color(0xFFF5F5F7)
+                            : const Color(0xFF1D1D1F),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Düşünceleriniz için sakin bir alan',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: -0.2,
+                        color: isDark
+                            ? const Color(0xFF8E8E93)
+                            : const Color(0xFF6E6E73),
                       ),
                     ),
                   ],

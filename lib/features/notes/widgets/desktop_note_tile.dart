@@ -1,9 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 import 'package:connected_notebook/core/utils/markdown_cleaner.dart';
 
-/// Minimalist, sleek desktop note list item designed for high-density,
-/// Obsidian / Apple Notes-like desktop productivity.
+/// Authentic macOS Apple Notes middle-column row with inline timestamp + snippet,
+/// smooth squircle selection highlight, and delicate hairline separator.
 class DesktopNoteTile extends StatefulWidget {
   final Note note;
   final bool isSelected;
@@ -64,13 +65,6 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
         details.globalPosition & const Size(40, 40),
         Offset.zero & overlay.size,
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: theme.dividerColor.withValues(alpha: 0.15),
-        ),
-      ),
-      elevation: 8,
       items: [
         PopupMenuItem<String>(
           value: 'pin',
@@ -78,7 +72,7 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
           child: Row(
             children: [
               Icon(
-                isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+                isPinned ? CupertinoIcons.pin_slash : CupertinoIcons.pin,
                 size: 16,
                 color: theme.colorScheme.onSurface,
               ),
@@ -96,7 +90,7 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
           child: Row(
             children: [
               Icon(
-                Icons.copy_rounded,
+                CupertinoIcons.doc_on_doc,
                 size: 16,
                 color: theme.colorScheme.onSurface,
               ),
@@ -115,7 +109,7 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
             child: Row(
               children: [
                 Icon(
-                  Icons.file_upload_outlined,
+                  CupertinoIcons.share,
                   size: 16,
                   color: theme.colorScheme.onSurface,
                 ),
@@ -134,7 +128,7 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
           child: Row(
             children: [
               Icon(
-                Icons.delete_outline_rounded,
+                CupertinoIcons.trash,
                 size: 16,
                 color: theme.colorScheme.error,
               ),
@@ -177,15 +171,19 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
     final isPinned = widget.note.tags.contains('sabit');
     final isEncrypted = widget.note.isEncrypted;
 
-    // Filter out internal tags
     final displayTags = widget.note.allTags
-        .where((t) => t != 'sabit' && !t.startsWith('mood:'))
+        .where(
+          (t) =>
+              t != 'sabit' &&
+              t != 'arsiv' &&
+              t != 'cop' &&
+              !t.startsWith('mood:'),
+        )
         .take(2)
         .toList();
 
-    // Cleaned preview snippet
     final previewText = isEncrypted
-        ? 'Şifrelenmiş not içeriği'
+        ? 'Kilitli'
         : (widget.note.content.trim().isEmpty
             ? 'Ek metin yok'
             : MarkdownCleaner.clean(widget.note.content).trim());
@@ -194,17 +192,21 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
         ? 'Başlıksız Not'
         : MarkdownCleaner.clean(widget.note.title).trim();
 
-    // Accent indicator & background colors
     final primaryColor = theme.colorScheme.primary;
     final Color itemBackground;
     if (widget.isSelected) {
-      itemBackground = primaryColor.withValues(alpha: isDark ? 0.16 : 0.08);
+      itemBackground = primaryColor.withValues(alpha: isDark ? 0.24 : 0.13);
     } else if (_isHovered) {
-      itemBackground = theme.colorScheme.surfaceContainerHighest
-          .withValues(alpha: isDark ? 0.4 : 0.5);
+      itemBackground = isDark
+          ? Colors.white.withValues(alpha: 0.045)
+          : Colors.black.withValues(alpha: 0.035);
     } else {
       itemBackground = Colors.transparent;
     }
+
+    final timestampText = _formatTimestamp(
+      DateTime.fromMillisecondsSinceEpoch(widget.note.updatedAt),
+    );
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -212,132 +214,143 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
       onExit: (_) => setState(() => _isHovered = false),
       child: GestureDetector(
         onSecondaryTapDown: (details) => _showContextMenu(context, details),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          curve: Curves.easeOut,
-          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: itemBackground,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(
-              color: widget.isSelected
-                  ? primaryColor.withValues(alpha: isDark ? 0.4 : 0.3)
-                  : Colors.transparent,
-              width: 1,
-            ),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: widget.onTap,
-              splashColor: primaryColor.withValues(alpha: 0.1),
-              highlightColor: Colors.transparent,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Active selection indicator bar
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: widget.isSelected ? 3.5 : 0,
-                      height: 48,
-                      margin: EdgeInsets.only(right: widget.isSelected ? 8 : 0),
-                      decoration: BoxDecoration(
-                        color: primaryColor,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-
-                    // Main content
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Row 1: Title + Timestamp
-                          Row(
-                            children: [
-                              if (widget.note.emojiIcon != null &&
-                                  widget.note.emojiIcon!.isNotEmpty) ...[
-                                Text(
-                                  widget.note.emojiIcon!,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                                const SizedBox(width: 5),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  noteTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: widget.isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    letterSpacing: -0.2,
-                                    color: widget.isSelected
-                                        ? theme.colorScheme.onSurface
-                                        : theme.colorScheme.onSurface
-                                            .withValues(alpha: 0.92),
-                                  ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOut,
+              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
+              decoration: BoxDecoration(
+                color: itemBackground,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: widget.onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Row 1: Emoji + Title + Pin/Lock indicators
+                        Row(
+                          children: [
+                            if (widget.note.emojiIcon != null &&
+                                widget.note.emojiIcon!.isNotEmpty) ...[
+                              Text(
+                                widget.note.emojiIcon!,
+                                style: const TextStyle(fontSize: 13.5),
+                              ),
+                              const SizedBox(width: 5),
+                            ],
+                            Expanded(
+                              child: Text(
+                                noteTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.25,
+                                  color: theme.colorScheme.onSurface,
                                 ),
                               ),
+                            ),
+                            if (isEncrypted) ...[
                               const SizedBox(width: 6),
-                              Text(
-                                _formatTimestamp(
-                                  DateTime.fromMillisecondsSinceEpoch(
-                                    widget.note.updatedAt,
-                                  ),
-                                ),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.75),
-                                ),
+                              Icon(
+                                CupertinoIcons.lock_fill,
+                                size: 12,
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.8),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 3),
+                            if (isPinned) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                CupertinoIcons.pin_fill,
+                                size: 12,
+                                color: widget.isSelected
+                                    ? primaryColor
+                                    : const Color(0xFFFF9F0A),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 3),
 
-                          // Row 2: Preview snippet
-                          Text(
-                            previewText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.25,
-                              color: isEncrypted
-                                  ? Colors.orange.withValues(alpha: 0.85)
-                                  : theme.colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.65),
-                              fontStyle: isEncrypted ? FontStyle.italic : null,
+                        // Row 2: Apple Notes signature inline Timestamp + Preview
+                        Row(
+                          children: [
+                            Text(
+                              timestampText,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: widget.isSelected
+                                    ? theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.82)
+                                    : theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.72),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 5),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                previewText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.75),
+                                  fontStyle:
+                                      isEncrypted ? FontStyle.italic : null,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
 
-                          // Row 3: Meta pills & icons (Pin, Encrypted, Tags)
+                        // Row 3: Folder & Inline Hashtag Pills
+                        if (displayTags.isNotEmpty ||
+                            (widget.note.folderName.isNotEmpty &&
+                                widget.note.folderName != 'Genel')) ...[
+                          const SizedBox(height: 6),
                           Row(
                             children: [
-                              if (isPinned) ...[
+                              if (widget.note.folderName.isNotEmpty &&
+                                  widget.note.folderName != 'Genel') ...[
                                 Icon(
-                                  Icons.push_pin_rounded,
-                                  size: 12,
-                                  color: primaryColor,
-                                ),
-                                const SizedBox(width: 5),
-                              ],
-                              if (isEncrypted) ...[
-                                const Icon(
-                                  Icons.lock_rounded,
+                                  CupertinoIcons.folder,
                                   size: 11,
-                                  color: Colors.orange,
+                                  color: theme.colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.7),
                                 ),
-                                const SizedBox(width: 5),
+                                const SizedBox(width: 3),
+                                Flexible(
+                                  child: Text(
+                                    widget.note.folderName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: theme.colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.75),
+                                    ),
+                                  ),
+                                ),
+                                if (displayTags.isNotEmpty)
+                                  const SizedBox(width: 6),
                               ],
                               ...displayTags.map(
                                 (tag) => Container(
@@ -347,18 +360,24 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
                                     vertical: 1.5,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: theme
-                                        .colorScheme.surfaceContainerHighest
-                                        .withValues(alpha: 0.6),
-                                    borderRadius: BorderRadius.circular(4),
+                                    color: widget.isSelected
+                                        ? primaryColor.withValues(alpha: 0.16)
+                                        : (isDark
+                                            ? Colors.white
+                                                .withValues(alpha: 0.07)
+                                            : Colors.black
+                                                .withValues(alpha: 0.045)),
+                                    borderRadius: BorderRadius.circular(5),
                                   ),
                                   child: Text(
                                     '#$tag',
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w500,
-                                      color: theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.8),
+                                      color: widget.isSelected
+                                          ? primaryColor
+                                          : theme.colorScheme.onSurfaceVariant
+                                              .withValues(alpha: 0.85),
                                     ),
                                   ),
                                 ),
@@ -366,13 +385,23 @@ class _DesktopNoteTileState extends State<DesktopNoteTile> {
                             ],
                           ),
                         ],
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            if (!widget.isSelected)
+              Divider(
+                height: 0.5,
+                thickness: 0.5,
+                indent: 20,
+                endIndent: 14,
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.055)
+                    : Colors.black.withValues(alpha: 0.055),
+              ),
+          ],
         ),
       ),
     );
