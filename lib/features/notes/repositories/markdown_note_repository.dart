@@ -473,15 +473,52 @@ class MarkdownNoteRepository implements NoteRepository {
     } catch (_) {}
   }
 
+  /// Canonical AAD context bound to a note's immutable [noteId] for `enc:v2:`.
+  ///
+  /// Never derives from title or file name so renaming an encrypted note keeps
+  /// its ciphertext decryptable without re-encryption.
+  static String encryptionContextForNoteId(int noteId) => noteId.toString();
+
   /// Returns the body to store for [note]: plaintext unless the note is
   /// flagged encrypted. Already-encrypted payloads (internal re-saves) pass
-  /// through unchanged; anything else is sealed with the vault key.
-  Future<String> _persistableBody(Note note) async {
+  /// through unchanged; anything else is sealed with `enc:v2:` bound to the
+  /// immutable note ID.
+  Future<String> _persistableBody(Note note, {int? noteId}) async {
     if (!note.isEncrypted ||
         NoteEncryptionService.isEncryptedPayload(note.content)) {
       return note.content;
     }
-    return _encryption.encrypt(note.content);
+    final resolvedId = noteId ?? note.id;
+    if (resolvedId == null) {
+      throw const NoteDecryptionException(
+        'Şifreli not kaydedilemedi: geçerli not kimliği (note.id) eksik.',
+      );
+    }
+    return _encryption.encrypt(
+      note.content,
+      useV2: true,
+      noteContext: encryptionContextForNoteId(resolvedId),
+    );
+  }
+
+  /// Decrypts [note.content] using the note's immutable [note.id] as AAD
+  /// context for `enc:v2:` payloads while keeping `enc:v1:` payloads readable.
+  ///
+  /// Fails closed without modifying disk state if `note.id` is missing for an
+  /// `enc:v2:` payload or if authentication/AAD verification fails.
+  Future<String> decryptNoteContent(Note note) async {
+    if (!NoteEncryptionService.isEncryptedPayload(note.content)) {
+      return note.content;
+    }
+    final version = NoteEncryptionService.payloadVersion(note.content);
+    if (version == 2 && note.id == null) {
+      throw const NoteDecryptionException(
+        'Şifreli v2 not çözülemedi: geçerli not kimliği (note.id) eksik.',
+      );
+    }
+    final context =
+        note.id != null ? encryptionContextForNoteId(note.id!) : null;
+    return _encryption.decrypt(note.content, noteContext: context);
   }
 
   @override
@@ -543,7 +580,7 @@ class MarkdownNoteRepository implements NoteRepository {
       id++;
     }
 
-    final body = await _persistableBody(note);
+    final body = await _persistableBody(note, noteId: id);
     final toSave = note.copyWith(id: id, content: body);
     final file = await NoteMarkdownCodec.resolveUniqueFileAsync(dir, toSave);
     await _writeFileAtomically(file, NoteMarkdownCodec.serialize(toSave));
@@ -654,7 +691,7 @@ class MarkdownNoteRepository implements NoteRepository {
       return;
     }
 
-    final body = await _persistableBody(note);
+    final body = await _persistableBody(note, noteId: id);
     final toSave = note.copyWith(
       content: body,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
