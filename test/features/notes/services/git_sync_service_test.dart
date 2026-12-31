@@ -326,5 +326,38 @@ void main() {
       );
       expect(restoredCold, equals(originalContent));
     });
+
+    test('uses literal pathspecs so bracketed titles never match other notes',
+        () async {
+      if (!await gitAvailable()) return;
+
+      final repoDir = await Directory.systemTemp.createTemp('gn_git_literal');
+      addTearDown(() async {
+        if (repoDir.existsSync()) await repoDir.delete(recursive: true);
+      });
+
+      final service = GitSyncService(
+        repoPathResolver: () async => repoDir.path,
+      );
+      await service.initRepo();
+
+      File(p.join(repoDir.path, 'Plan 1.md')).writeAsStringSync('Other note\n');
+      expect(await service.commitChanges('add Plan 1'), isTrue);
+
+      File(p.join(repoDir.path, 'Plan [1].md'))
+          .writeAsStringSync('Bracketed note\n');
+      expect(await service.commitChanges('add Plan [1]'), isTrue);
+
+      final history = await service.getNoteHistory('Plan [1].md');
+      expect(history, hasLength(1));
+      expect(history.single.filePath, equals('Plan [1].md'));
+
+      final content = await service.getNoteContentAtCommit(
+        'Plan [1].md',
+        history.single.commitHash,
+        filePathAtCommit: history.single.filePath,
+      );
+      expect(content, equals('Bracketed note\n'));
+    });
   });
 }

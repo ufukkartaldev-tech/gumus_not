@@ -478,10 +478,12 @@ class GitSyncService {
     String path,
     String fileName,
   ) async {
-    // Use --follow --name-status with quotepath disabled so renamed notes
-    // (including non-ASCII/Turkish filenames) retain exact per-commit paths.
+    // Use --literal-pathspecs + --follow --name-status with quotepath disabled
+    // so bracketed titles (e.g. `Plan [1].md`) never glob-match other notes and
+    // renamed notes (including non-ASCII/Turkish filenames) retain exact paths.
     final result = await _runGit(
       [
+        '--literal-pathspecs',
         '-c',
         'core.quotepath=false',
         'log',
@@ -546,7 +548,7 @@ class GitSyncService {
           filePathAtCommit,
         );
         final result = await _runGit(
-          ['show', commitHash, '--', resolvedPath],
+          ['--literal-pathspecs', 'show', commitHash, '--', resolvedPath],
           path,
         );
 
