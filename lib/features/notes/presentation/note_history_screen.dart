@@ -64,7 +64,11 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
       _selectedCommit = commit;
       _isLoadingDiff = true;
     });
-    final diff = await _git.getNoteDiff(widget.fileName, commit.commitHash);
+    final diff = await _git.getNoteDiff(
+      widget.fileName,
+      commit.commitHash,
+      filePathAtCommit: commit.filePath,
+    );
     if (!mounted) return;
     setState(() {
       _diffText = diff?.diffContent;
@@ -104,6 +108,7 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
     final raw = await _git.getNoteContentAtCommit(
       widget.fileName,
       commit.commitHash,
+      filePathAtCommit: commit.filePath,
     );
     if (!mounted) return;
     if (raw == null) {
