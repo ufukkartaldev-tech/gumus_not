@@ -470,4 +470,186 @@ void main() {
       );
     });
   });
+
+  group('NoteEncryptionService enc:v2 (12-byte nonce, AAD) & DEK rotation', () {
+    test('opt-in enc:v2 round-trips with 12-byte nonce and version detection',
+        () async {
+      final storage = <String, String>{};
+      final service = NoteEncryptionService(
+        keyReader: (k) async => storage[k],
+        keyWriter: (k, v) async => storage[k] = v,
+        keyDeleter: (k) async => storage.remove(k),
+        vaultDirResolver: () async => tempVaultDir,
+        pbkdf2Iterations: 1000,
+      );
+
+      final v1Payload = await service.encrypt('v1 metin');
+      final v2Payload = await service.encrypt(
+        'v2 gizli metin 🔐',
+        useV2: true,
+        noteContext: 'note:42',
+      );
+
+      expect(NoteEncryptionService.payloadVersion(v1Payload), 1);
+      expect(NoteEncryptionService.payloadVersion(v2Payload), 2);
+      expect(NoteEncryptionService.isEncryptedPayload(v2Payload), isTrue);
+      expect(v2Payload.startsWith('enc:v2:k1:'), isTrue);
+
+      final v2Parts = v2Payload.substring('enc:v2:'.length).split(':');
+      expect(v2Parts, hasLength(3));
+      expect(base64Decode(v2Parts[1]).length, NoteEncryptionService.v2NonceByteLength);
+
+      expect(await service.decrypt(v1Payload), 'v1 metin');
+      expect(
+        await service.decrypt(v2Payload, noteContext: 'note:42'),
+        'v2 gizli metin 🔐',
+      );
+    });
+
+    test('enc:v2 rejects ciphertext swap across notes (AAD mismatch) and keyId tampering',
+        () async {
+      final service = NoteEncryptionService(
+        keyReader: (_) async => testKeyBase64,
+        keyWriter: (_, _) async {},
+        keyDeleter: (_) async {},
+        vaultDirResolver: () async => tempVaultDir,
+        pbkdf2Iterations: 1000,
+        defaultToV2: true,
+      );
+
+      final note1Cipher = await service.encrypt(
+        'Note 1 secret',
+        noteContext: 'note:1',
+      );
+
+      // Same ciphertext pasted into note:2 must fail GCM AAD verification.
+      await expectLater(
+        () => service.decrypt(note1Cipher, noteContext: 'note:2'),
+        throwsA(isA<NoteDecryptionException>()),
+      );
+      await expectLater(
+        () => service.decrypt(note1Cipher),
+        throwsA(isA<NoteDecryptionException>()),
+      );
+
+      // Nonce length other than 12 bytes must be rejected.
+      final parts = note1Cipher.substring('enc:v2:'.length).split(':');
+      final badNoncePayload =
+          'enc:v2:${parts[0]}:${base64Encode(List<int>.filled(16, 1))}:${parts[2]}';
+      await expectLater(
+        () => service.decrypt(badNoncePayload, noteContext: 'note:1'),
+        throwsA(isA<NoteDecryptionException>()),
+      );
+    });
+
+    test('rotateDek rotates active key while keeping unread enc:v1 and older enc:v2 notes readable across unlock',
+        () async {
+      final storage = <String, String>{};
+      final service = NoteEncryptionService(
+        keyReader: (k) async => storage[k],
+        keyWriter: (k, v) async => storage[k] = v,
+        keyDeleter: (k) async => storage.remove(k),
+        vaultDirResolver: () async => tempVaultDir,
+        pbkdf2Iterations: 1000,
+      );
+
+      await service.setupMasterPassword('KasaParola!2026');
+      final legacyV1 = await service.encrypt('okunmamis v1 notu');
+      final oldV2 = await service.encryptV2(
+        'k1 ile sifreli v2 notu',
+        noteContext: 'note:10',
+      );
+
+      // Wrong password must fail without rotating.
+      await expectLater(
+        () => service.rotateDek(masterPassword: 'YanlisParola'),
+        throwsA(isA<InvalidVaultPasswordException>()),
+      );
+      expect(service.activeKeyId, 'k1');
+
+      // Rotate DEK k1 -> k2 retaining k1.
+      final rotation = await service.rotateDek(
+        masterPassword: 'KasaParola!2026',
+      );
+      expect(rotation.previousKeyId, 'k1');
+      expect(rotation.newKeyId, 'k2');
+      expect(rotation.retiredKeyCount, 1);
+      expect(service.activeKeyId, 'k2');
+      expect(service.retiredKeyIds, contains('k1'));
+
+      final newV2 = await service.encryptV2(
+        'k2 ile sifreli yeni not',
+        noteContext: 'note:11',
+      );
+      expect(newV2.startsWith('enc:v2:k2:'), isTrue);
+
+      // Unread enc:v1 and old enc:v2 remain readable immediately.
+      expect(await service.decrypt(legacyV1), 'okunmamis v1 notu');
+      expect(
+        await service.decrypt(oldV2, noteContext: 'note:10'),
+        'k1 ile sifreli v2 notu',
+      );
+
+      // Lock and unlock on a fresh service instance: retired key ring is recovered.
+      await service.lockVault(purgePersistedIfRecoverable: true);
+      expect(service.retiredKeyIds, isEmpty);
+
+      final freshStorage = <String, String>{};
+      final freshDevice = NoteEncryptionService(
+        keyReader: (k) async => freshStorage[k],
+        keyWriter: (k, v) async => freshStorage[k] = v,
+        keyDeleter: (k) async => freshStorage.remove(k),
+        vaultDirResolver: () async => tempVaultDir,
+        pbkdf2Iterations: 1000,
+      );
+      await freshDevice.unlockWithMasterPassword('KasaParola!2026');
+      expect(freshDevice.activeKeyId, 'k2');
+      expect(freshDevice.retiredKeyIds, contains('k1'));
+      expect(await freshDevice.decrypt(legacyV1), 'okunmamis v1 notu');
+      expect(
+        await freshDevice.decrypt(oldV2, noteContext: 'note:10'),
+        'k1 ile sifreli v2 notu',
+      );
+      expect(
+        await freshDevice.decrypt(newV2, noteContext: 'note:11'),
+        'k2 ile sifreli yeni not',
+      );
+
+      // Re-encrypt legacy v1 note under active k2 key, then prune retired keys.
+      final upgraded = await freshDevice.reencryptPayload(
+        legacyV1,
+        noteContext: 'note:9',
+      );
+      expect(upgraded.startsWith('enc:v2:k2:'), isTrue);
+
+      final pruned = await freshDevice.pruneRetiredKeys(
+        masterPassword: 'KasaParola!2026',
+      );
+      expect(pruned, 1);
+      expect(freshDevice.retiredKeyIds, isEmpty);
+      expect(
+        await freshDevice.decrypt(upgraded, noteContext: 'note:9'),
+        'okunmamis v1 notu',
+      );
+      await expectLater(
+        () => freshDevice.decrypt(oldV2, noteContext: 'note:10'),
+        throwsA(isA<NoteDecryptionException>()),
+      );
+    });
+
+    test('withDekBytes zeroes the temporary DEK buffer deterministically on exit',
+        () async {
+      final service = serviceWith((_) async => testKeyBase64);
+      List<int>? captured;
+
+      final length = await service.withDekBytes((bytes) {
+        captured = bytes;
+        return bytes.length;
+      });
+
+      expect(length, 32);
+      expect(captured, isNotNull);
+      expect(captured!.every((b) => b == 0), isTrue);
+    });
+  });
 }
