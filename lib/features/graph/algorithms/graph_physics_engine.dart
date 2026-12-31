@@ -61,6 +61,8 @@ class GraphPhysicsEngine {
   Future<void>? _startingFuture;
   bool _isRunning = false;
   bool _isInitialized = false;
+  bool _isDisposed = false;
+  int _lifecycleEpoch = 0;
 
   // Performance monitoring
   final List<double> _frameTimes = [];
@@ -69,6 +71,7 @@ class GraphPhysicsEngine {
   /// Start the physics engine in a separate isolate and wait until its
   /// [SendPort] handshake completes.
   Future<void> start() async {
+    if (_isDisposed) return;
     if (_isRunning && _isolateSendPort != null) return;
     if (_startingFuture != null) {
       await _startingFuture;
@@ -99,6 +102,11 @@ class GraphPhysicsEngine {
       );
 
       await handshakeCompleter.future.timeout(responseTimeout);
+      if (_isDisposed) {
+        await _teardownIsolate();
+        completer.complete();
+        return;
+      }
       _isRunning = true;
       completer.complete();
     } catch (e, st) {
@@ -120,6 +128,7 @@ class GraphPhysicsEngine {
 
   /// Stop the physics engine
   Future<void> stop() async {
+    _lifecycleEpoch++;
     if (!_isRunning) return;
 
     final responsePort = ReceivePort();
@@ -143,6 +152,8 @@ class GraphPhysicsEngine {
 
   /// Dispose resources
   Future<void> dispose() async {
+    _isDisposed = true;
+    _lifecycleEpoch++;
     if (_isRunning && _isolateSendPort != null) {
       final responsePort = ReceivePort();
       try {
@@ -182,8 +193,13 @@ class GraphPhysicsEngine {
     required List<GraphEdge> edges,
     required Size screenSize,
   }) async {
+    if (_isDisposed) return;
+    final epoch = _lifecycleEpoch;
     if (!_isRunning || _isolateSendPort == null) {
       await start();
+    }
+    if (_isDisposed || epoch != _lifecycleEpoch || _isolateSendPort == null) {
+      return;
     }
 
     final responsePort = ReceivePort();
@@ -200,11 +216,22 @@ class GraphPhysicsEngine {
 
       // Wait for initialization confirmation
       await responsePort.first.timeout(responseTimeout);
-      _isInitialized = true;
+      if (!_isDisposed && epoch == _lifecycleEpoch) {
+        _isInitialized = true;
+      }
     } on TimeoutException {
+      if (_isDisposed || epoch != _lifecycleEpoch) {
+        return;
+      }
       debugPrint('Physics isolate initialize timed out; restarting isolate.');
       await _teardownIsolate();
-      rethrow;
+      if (!_isDisposed && epoch == _lifecycleEpoch) {
+        try {
+          await start();
+        } catch (e) {
+          debugPrint('Physics isolate restart after initialize timeout failed: $e');
+        }
+      }
     } finally {
       responsePort.close();
     }
@@ -216,8 +243,18 @@ class GraphPhysicsEngine {
     required List<GraphEdge> edges,
     required Size screenSize,
   }) async {
+    if (_isDisposed) {
+      return PhysicsResponse(nodes: nodes, hasMovement: false);
+    }
+    final epoch = _lifecycleEpoch;
     if (!_isInitialized || !_isRunning || _isolateSendPort == null) {
       await initialize(nodes: nodes, edges: edges, screenSize: screenSize);
+    }
+    if (_isDisposed ||
+        epoch != _lifecycleEpoch ||
+        !_isInitialized ||
+        _isolateSendPort == null) {
+      return PhysicsResponse(nodes: nodes, hasMovement: false);
     }
 
     final stopwatch = Stopwatch()..start();
@@ -243,12 +280,17 @@ class GraphPhysicsEngine {
 
       return response;
     } on TimeoutException {
+      if (_isDisposed || epoch != _lifecycleEpoch) {
+        return PhysicsResponse(nodes: nodes, hasMovement: false);
+      }
       debugPrint('Physics isolate update timed out; restarting isolate.');
       await _teardownIsolate();
-      try {
-        await start();
-      } catch (e) {
-        debugPrint('Physics isolate restart failed: $e');
+      if (!_isDisposed && epoch == _lifecycleEpoch) {
+        try {
+          await start();
+        } catch (e) {
+          debugPrint('Physics isolate restart failed: $e');
+        }
       }
       return PhysicsResponse(nodes: nodes, hasMovement: false);
     } finally {

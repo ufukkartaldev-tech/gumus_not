@@ -171,5 +171,32 @@ void main() {
       expect(response.hasMovement, isTrue);
       expect(response.stats?['totalNodes'], 120);
     });
+
+    test('dispose prevents restarting a new worker isolate on in-flight timeout', () async {
+      final engine = GraphPhysicsEngine(
+        responseTimeout: const Duration(milliseconds: 50),
+      );
+      const screenSize = Size(800, 600);
+      final n1 = GraphNode(
+        id: '1',
+        label: 'A',
+        position: const Offset(100, 100),
+      );
+
+      await engine.initialize(
+        nodes: [n1],
+        edges: const [],
+        screenSize: screenSize,
+      );
+      await engine.dispose();
+
+      final response = await engine.updatePhysics(
+        nodes: [n1],
+        edges: const [],
+        screenSize: screenSize,
+      );
+      expect(response.hasMovement, isFalse);
+      expect(engine.getPerformanceStats()['frameCount'], 0);
+    });
   });
 }
