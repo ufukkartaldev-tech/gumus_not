@@ -651,5 +651,55 @@ void main() {
       expect(captured, isNotNull);
       expect(captured!.every((b) => b == 0), isTrue);
     });
+
+    test('reloading rotated key from secure storage preserves activeKeyId and ignores plaintext enc:v2 prefix',
+        () async {
+      expect(
+        NoteEncryptionService.isEncryptedPayload('enc:v2: migration notes'),
+        isFalse,
+      );
+
+      final storage = <String, String>{};
+      final service = NoteEncryptionService(
+        keyReader: (k) async => storage[k],
+        keyWriter: (k, v) async => storage[k] = v,
+        keyDeleter: (k) async => storage.remove(k),
+        vaultDirResolver: () async => tempVaultDir,
+        pbkdf2Iterations: 1000,
+      );
+
+      await service.setupMasterPassword('KasaParola!2026');
+      await service.rotateDek(masterPassword: 'KasaParola!2026');
+
+      // Simulate app restart reusing persisted secure storage key without re-entering password.
+      final restarted = NoteEncryptionService(
+        keyReader: (k) async => storage[k],
+        keyWriter: (k, v) async => storage[k] = v,
+        keyDeleter: (k) async => storage.remove(k),
+        vaultDirResolver: () async => tempVaultDir,
+        pbkdf2Iterations: 1000,
+      );
+      final sealed = await restarted.encryptV2(
+        'restart note',
+        noteContext: 'note:99',
+      );
+      expect(restarted.activeKeyId, 'k2');
+      expect(sealed.startsWith('enc:v2:k2:'), isTrue);
+
+      // Unlocking on a fresh device must decrypt the note sealed after restart.
+      final freshStorage = <String, String>{};
+      final freshDevice = NoteEncryptionService(
+        keyReader: (k) async => freshStorage[k],
+        keyWriter: (k, v) async => freshStorage[k] = v,
+        keyDeleter: (k) async => freshStorage.remove(k),
+        vaultDirResolver: () async => tempVaultDir,
+        pbkdf2Iterations: 1000,
+      );
+      await freshDevice.unlockWithMasterPassword('KasaParola!2026');
+      expect(
+        await freshDevice.decrypt(sealed, noteContext: 'note:99'),
+        'restart note',
+      );
+    });
   });
 }

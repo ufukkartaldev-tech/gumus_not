@@ -249,6 +249,20 @@ class NoteEncryptionService {
     return file != null && file.existsSync();
   }
 
+  Future<String> _readEnvelopeActiveKeyId() async {
+    final file = await _envelopeFile();
+    if (file == null || !file.existsSync()) return defaultKeyId;
+    try {
+      final data =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final activeKeyId = data['activeKeyId'] as String?;
+      if (activeKeyId != null && activeKeyId.isNotEmpty) {
+        return activeKeyId;
+      }
+    } catch (_) {}
+    return defaultKeyId;
+  }
+
   /// Returns true if this device currently holds a valid unlocked DEK in
   /// memory or platform secure storage.
   Future<bool> hasLocalKey() async {
@@ -257,7 +271,8 @@ class NoteEncryptionService {
       final stored = await _keyReader(_keyName);
       final decoded = _tryDecodeValidKey(stored);
       if (decoded != null) {
-        _setCachedDekBytes(decoded);
+        final keyId = await _readEnvelopeActiveKeyId();
+        _setCachedDekBytes(decoded, keyId: keyId);
         decoded.fillRange(0, decoded.length, 0);
         return true;
       }
@@ -281,7 +296,8 @@ class NoteEncryptionService {
     }
     final decoded = _tryDecodeValidKey(stored);
     if (decoded != null) {
-      _setCachedDekBytes(decoded);
+      final keyId = await _readEnvelopeActiveKeyId();
+      _setCachedDekBytes(decoded, keyId: keyId);
       decoded.fillRange(0, decoded.length, 0);
       return _cachedDekBytes!;
     }
