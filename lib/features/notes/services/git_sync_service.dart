@@ -64,13 +64,16 @@ class GitSyncService {
     List<String> args,
     String workingDirectory, {
     bool logFailure = true,
+    bool allowMalformedOutput = true,
   }) async {
+    final stdoutCodec =
+        allowMalformedOutput ? const Utf8Codec(allowMalformed: true) : utf8;
     final result = await Process.run(
       'git',
       args,
       workingDirectory: workingDirectory,
       environment: _processEnvironment,
-      stdoutEncoding: const Utf8Codec(allowMalformed: true),
+      stdoutEncoding: stdoutCodec,
       stderrEncoding: const Utf8Codec(allowMalformed: true),
     );
     if (result.exitCode != 0 && logFailure) {
@@ -585,6 +588,7 @@ class GitSyncService {
         final result = await _runGit(
           ['show', '$commitHash:$resolvedPath'],
           path,
+          allowMalformedOutput: false,
         );
         if (result.exitCode == 0) {
           return result.stdout.toString();
