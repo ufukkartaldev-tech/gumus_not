@@ -699,6 +699,46 @@ $body''');
         throwsA(isA<NoteDecryptionException>()),
       );
     });
+
+    test('duplicate-ID repair, reimport, and conflict copies rebind enc:v2 AAD to the new note.id',
+        () async {
+      const secret = 'kopyalanacak gizli not';
+      final origId = await repository.addNote(
+        note(title: 'Orijinal', content: secret, isEncrypted: true),
+      );
+      final origNote = (await repository.getNoteById(origId))!;
+
+      // 1. Reimporting / duplicating via addNote with colliding note.id rebinds AAD.
+      final dupId = await repository.addNote(
+        origNote.copyWith(title: 'Kopya'),
+      );
+      expect(dupId, isNot(origId));
+      final dupNote = (await repository.getNoteById(dupId))!;
+      expect(NoteEncryptionService.payloadVersion(dupNote.content), 2);
+      expect(await repository.decryptNoteContent(dupNote), secret);
+
+      // 2. saveConflictCopy rebinds AAD to the conflict copy's new id.
+      final conflict = await repository.saveConflictCopy(
+        origNote,
+        timestamp: DateTime(2026, 5, 1, 14, 30),
+      );
+      expect(conflict.id, isNot(origId));
+      final loadedConflict = (await repository.getNoteById(conflict.id!))!;
+      expect(NoteEncryptionService.payloadVersion(loadedConflict.content), 2);
+      expect(await repository.decryptNoteContent(loadedConflict), secret);
+
+      // 3. External duplicate-ID file repaired during scan rebinds AAD.
+      final rawOrig = File(p.join(notesDir.path, 'Orijinal.md')).readAsStringSync();
+      File(p.join(notesDir.path, 'Yedekten Gelen.md')).writeAsStringSync(
+        rawOrig.replaceFirst('title: "Orijinal"', 'title: "Yedekten Gelen"'),
+      );
+      repository.invalidateCache();
+      final all = await repository.getAllNotes();
+      final repaired = all.firstWhere((n) => n.title == 'Yedekten Gelen');
+      expect(repaired.id, isNot(origId));
+      expect(NoteEncryptionService.payloadVersion(repaired.content), 2);
+      expect(await repository.decryptNoteContent(repaired), secret);
+    });
   });
 }
 

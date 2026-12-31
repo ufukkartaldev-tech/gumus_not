@@ -223,13 +223,37 @@ class MarkdownNoteRepository implements NoteRepository {
   }
 
   /// Gives [note] an unused id and rewrites [file] so the assignment sticks.
+  ///
+  /// For `enc:v2:` notes whose AAD is bound to the old id, rebinds the
+  /// ciphertext to [candidate] before rewriting the file. If the vault is
+  /// currently locked and rebinding is impossible, leaves the file untouched
+  /// rather than orphaning the ciphertext.
   Future<Note> _reassignDuplicateId(Note note, File file) async {
     var candidate = DateTime.now().millisecondsSinceEpoch;
     while (_idToFilePath.containsKey(candidate)) {
       candidate++;
     }
 
-    final reassigned = note.copyWith(id: candidate);
+    var content = note.content;
+    if (note.isEncrypted &&
+        NoteEncryptionService.payloadVersion(content) == 2 &&
+        note.id != null) {
+      try {
+        content = await _rebindV2PayloadIfNeeded(
+          content: content,
+          sourceNoteId: note.id,
+          targetNoteId: candidate,
+        );
+      } catch (e) {
+        debugPrint(
+          'Skipped duplicate id reassignment for locked enc:v2 note '
+          '"${note.title}" (id ${note.id}): $e',
+        );
+        return note;
+      }
+    }
+
+    final reassigned = note.copyWith(id: candidate, content: content);
     _onInternalWrite?.call();
     await _writeFileAtomically(file, NoteMarkdownCodec.serialize(reassigned));
     _debugDuplicateIdRepairs++;
@@ -479,16 +503,52 @@ class MarkdownNoteRepository implements NoteRepository {
   /// its ciphertext decryptable without re-encryption.
   static String encryptionContextForNoteId(int noteId) => noteId.toString();
 
+  /// Rebinds an `enc:v2:` payload from [sourceNoteId] to [targetNoteId] so
+  /// copies, conflict copies, and duplicate-ID repairs remain decryptable
+  /// under their new immutable note ID.
+  Future<String> _rebindV2PayloadIfNeeded({
+    required String content,
+    required int? sourceNoteId,
+    required int targetNoteId,
+  }) async {
+    if (NoteEncryptionService.payloadVersion(content) != 2 ||
+        sourceNoteId == null ||
+        sourceNoteId == targetNoteId) {
+      return content;
+    }
+    final plaintext = await _encryption.decrypt(
+      content,
+      noteContext: encryptionContextForNoteId(sourceNoteId),
+    );
+    return _encryption.encrypt(
+      plaintext,
+      useV2: true,
+      noteContext: encryptionContextForNoteId(targetNoteId),
+    );
+  }
+
   /// Returns the body to store for [note]: plaintext unless the note is
-  /// flagged encrypted. Already-encrypted payloads (internal re-saves) pass
-  /// through unchanged; anything else is sealed with `enc:v2:` bound to the
-  /// immutable note ID.
+  /// flagged encrypted. Already-encrypted payloads pass through unchanged
+  /// unless an `enc:v2:` payload is being persisted under a different [noteId],
+  /// in which case its AAD is rebound to [noteId].
   Future<String> _persistableBody(Note note, {int? noteId}) async {
-    if (!note.isEncrypted ||
-        NoteEncryptionService.isEncryptedPayload(note.content)) {
+    if (!note.isEncrypted) {
       return note.content;
     }
     final resolvedId = noteId ?? note.id;
+    if (NoteEncryptionService.isEncryptedPayload(note.content)) {
+      if (resolvedId != null &&
+          note.id != null &&
+          note.id != resolvedId &&
+          NoteEncryptionService.payloadVersion(note.content) == 2) {
+        return _rebindV2PayloadIfNeeded(
+          content: note.content,
+          sourceNoteId: note.id,
+          targetNoteId: resolvedId,
+        );
+      }
+      return note.content;
+    }
     if (resolvedId == null) {
       throw const NoteDecryptionException(
         'Şifreli not kaydedilemedi: geçerli not kimliği (note.id) eksik.',
@@ -724,9 +784,18 @@ class MarkdownNoteRepository implements NoteRepository {
       conflictingNote.title,
       now,
     );
+    var copyContent = conflictingNote.content;
+    if (conflictingNote.isEncrypted &&
+        NoteEncryptionService.payloadVersion(copyContent) == 2 &&
+        conflictingNote.id != null) {
+      copyContent = await _encryption.decrypt(
+        copyContent,
+        noteContext: encryptionContextForNoteId(conflictingNote.id!),
+      );
+    }
     final draftCopy = Note(
       title: conflictTitle,
-      content: conflictingNote.content,
+      content: copyContent,
       createdAt: now.millisecondsSinceEpoch,
       updatedAt: now.millisecondsSinceEpoch,
       isEncrypted: conflictingNote.isEncrypted,
@@ -736,7 +805,7 @@ class MarkdownNoteRepository implements NoteRepository {
       emojiIcon: conflictingNote.emojiIcon,
     );
     final assignedId = await addNote(draftCopy);
-    return draftCopy.copyWith(id: assignedId);
+    return (await getNoteById(assignedId)) ?? draftCopy.copyWith(id: assignedId);
   }
 
   @override
