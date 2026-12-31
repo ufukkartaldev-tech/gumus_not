@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'package:connected_notebook/core/security/note_encryption_service.dart';
 import 'package:connected_notebook/core/storage/markdown_frontmatter.dart';
 import 'package:connected_notebook/features/notes/models/note_model.dart';
 
@@ -185,13 +186,19 @@ class NoteMarkdownCodec {
     final resolvedId = MarkdownFrontmatter.getInt(meta, 'id') ?? fallbackId;
     final defaultTitle =
         fileName != null ? _titleFromFileName(fileName) : 'Untitled';
+    final isEncrypted = MarkdownFrontmatter.getBool(meta, 'isEncrypted');
+    final trimmedLeading = body.trimLeft();
+    final content = isEncrypted &&
+            NoteEncryptionService.isEncryptedPayload(trimmedLeading)
+        ? trimmedLeading
+        : body;
     return Note(
       id: resolvedId,
       title: MarkdownFrontmatter.getString(meta, 'title') ?? defaultTitle,
-      content: body,
+      content: content,
       createdAt: MarkdownFrontmatter.getInt(meta, 'createdAt') ?? 0,
       updatedAt: MarkdownFrontmatter.getInt(meta, 'updatedAt') ?? 0,
-      isEncrypted: MarkdownFrontmatter.getBool(meta, 'isEncrypted'),
+      isEncrypted: isEncrypted,
       tags: MarkdownFrontmatter.getStringList(meta, 'tags'),
       color: MarkdownFrontmatter.getInt(meta, 'color'),
       folderName: MarkdownFrontmatter.getString(meta, 'folderName') ?? 'Genel',

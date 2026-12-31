@@ -47,6 +47,14 @@ void main() {
       expect(MarkdownFrontmatter.getString(meta, 'title'), 'Girintili');
       expect(decodedBody, equals(indentedBody));
     });
+
+    test('normalizes leading blank lines before enc:v1 ciphertext on encrypted notes', () {
+      const raw = '---\nid: 7\ntitle: "Gizli"\nisEncrypted: true\n---\n\n\nenc:v1:ivdata:cipherdata';
+      final restored = NoteMarkdownCodec.deserialize(7, raw);
+
+      expect(restored.isEncrypted, isTrue);
+      expect(restored.content, equals('enc:v1:ivdata:cipherdata'));
+    });
   });
 
   group('NoteMarkdownCodec', () {
