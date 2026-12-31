@@ -116,15 +116,23 @@ class NoteEncryptionService {
   static Future<void> _defaultKeyDeleter(String key) =>
       _storage.delete(key: key);
 
+  static final RegExp _v2PayloadPattern = RegExp(
+    r'^enc:v2:[A-Za-z0-9_-]+:[A-Za-z0-9+/]{16}:[A-Za-z0-9+/]+=*$',
+  );
+
   /// Returns true when [body] is a v1 or v2 payload produced by [encrypt] /
   /// [encryptV2].
+  ///
+  /// For `enc:v2:`, validates the `<keyId>:<12-byte-nonce-b64>:<ciphertext-b64>`
+  /// structure so arbitrary plaintext starting with `enc:v2:` is not mistaken
+  /// for ciphertext.
   static bool isEncryptedPayload(String body) =>
-      body.startsWith(v1PayloadPrefix) || body.startsWith(v2PayloadPrefix);
+      body.startsWith(v1PayloadPrefix) || _v2PayloadPattern.hasMatch(body);
 
   /// Returns the format version (`1` or `2`) of an encrypted payload, or `null`
   /// if [body] is not an encrypted payload.
   static int? payloadVersion(String body) {
-    if (body.startsWith(v2PayloadPrefix)) return 2;
+    if (_v2PayloadPattern.hasMatch(body)) return 2;
     if (body.startsWith(v1PayloadPrefix)) return 1;
     return null;
   }
