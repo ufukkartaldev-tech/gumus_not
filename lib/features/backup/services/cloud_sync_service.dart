@@ -67,7 +67,7 @@ class CloudSyncService {
   /// Encrypts [zipBytes] using **PBKDF2-HMAC-SHA256** key derivation with a
   /// fresh 128-bit random salt and **AES-256-GCM** authenticated encryption.
   @visibleForTesting
-  Uint8List encryptBackupPayload(List<int> zipBytes, String password) {
+  Future<Uint8List> encryptBackupPayload(List<int> zipBytes, String password) {
     return MarkdownBackupUtils.encryptBackupPayload(
       zipBytes,
       password,
@@ -79,7 +79,7 @@ class CloudSyncService {
   /// + PBKDF2-HMAC-SHA256), or a legacy v1 payload when the caller explicitly
   /// allows the downgrade.
   @visibleForTesting
-  List<int> decryptBackupPayload(
+  Future<List<int>> decryptBackupPayload(
     List<int> payloadBytes,
     String password, {
     bool allowLegacyV1 = false,
@@ -145,7 +145,7 @@ class CloudSyncService {
       }
 
       // 2. Şifrele (v2: PBKDF2-HMAC-SHA256 + 16B Salt + 16B IV + AES-256-GCM)
-      final finalBytes = encryptBackupPayload(zipBytes, password);
+      final finalBytes = await encryptBackupPayload(zipBytes, password);
 
       // 3. Drive'a Yükle (appDataFolder -> Kullanıcı bu klasörü göremez, çok güvenlidir)
       final media = drive.Media(Stream.value(finalBytes), finalBytes.length);
@@ -224,7 +224,7 @@ class CloudSyncService {
       // 3. Şifreyi Çöz (v2 AES-256-GCM + PBKDF2; v1 yalnızca açık onayla)
       List<int> decryptedZipBytes;
       try {
-        decryptedZipBytes = decryptBackupPayload(
+        decryptedZipBytes = await decryptBackupPayload(
           bytes,
           password,
           allowLegacyV1: allowLegacyV1,

@@ -25,8 +25,8 @@ class QuadtreeNode {
       return false;
     }
 
-    // If not divided and under capacity, add to this node
-    if (!isDivided && nodes.length < maxNodesPerCell) {
+    // If not divided and under capacity (or at max depth), add to this node
+    if (!isDivided && (nodes.length < maxNodesPerCell || maxDepth <= 0)) {
       nodes.add(node);
       return true;
     }
@@ -248,7 +248,7 @@ class GraphSpatialIndex {
     // Get nearby nodes using quadtree
     final nearbyMap = getNearbyNodes(nodes);
 
-    // Calculate forces only for nearby nodes
+    // Calculate forces only for nearby nodes (once per unordered pair)
     for (final entry in nearbyMap.entries) {
       final node = entry.key;
       final nearbyNodes = entry.value;
@@ -256,6 +256,8 @@ class GraphSpatialIndex {
       var totalForce = Offset.zero;
 
       for (final other in nearbyNodes) {
+        if (node.id.compareTo(other.id) >= 0) continue;
+
         final delta = node.position - other.position;
         double distance = delta.distance;
         if (distance < 1) distance = 1;
@@ -266,7 +268,7 @@ class GraphSpatialIndex {
           final offset = delta / distance * force;
           totalForce += offset;
 
-          // Apply opposite force to other node
+          // Apply equal and opposite force to other node
           forces[other] = forces[other]! - offset;
         }
       }

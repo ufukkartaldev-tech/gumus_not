@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:connected_notebook/features/home_widget/services/widget_service.dart';
-
 import 'package:connected_notebook/features/notes/models/note_model.dart';
+import 'package:connected_notebook/features/notes/providers/note_provider.dart';
+import 'package:connected_notebook/features/notes/widgets/math_markdown_renderer.dart';
 
 class WidgetScreen extends StatefulWidget {
   const WidgetScreen({super.key});
@@ -238,6 +240,66 @@ class _WidgetScreenState extends State<WidgetScreen> {
     );
   }
 
+  static final RegExp _taskCheckboxLine = RegExp(r'^(\s*[-*+]\s+\[)([ xX])(\])');
+  static final RegExp _fenceLine = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+
+  int _findFirstUncheckedTaskIndex(String markdown) {
+    final lines = markdown.split('\n');
+    String? openFence;
+    var taskIndex = 0;
+    for (final line in lines) {
+      final fence = _fenceLine.firstMatch(line);
+      if (openFence != null) {
+        final marker = fence?.group(1);
+        if (marker != null &&
+            marker[0] == openFence[0] &&
+            marker.length >= openFence.length &&
+            line.substring(fence!.end).trim().isEmpty) {
+          openFence = null;
+        }
+        continue;
+      }
+      if (fence != null) {
+        openFence = fence.group(1);
+        continue;
+      }
+      final match = _taskCheckboxLine.firstMatch(line);
+      if (match != null) {
+        if (match.group(2) == ' ') {
+          return taskIndex;
+        }
+        taskIndex++;
+      }
+    }
+    return 0;
+  }
+
+  Future<void> _toggleWidgetTask(Note task) async {
+    if (task.isEncrypted) return;
+    final noteProvider = Provider.of<NoteProvider>(context, listen: false);
+    final liveNote = noteProvider.notes.cast<Note?>().firstWhere(
+      (n) => n != null && n.id != null && n.id == task.id,
+      orElse: () => task,
+    );
+    if (liveNote == null || liveNote.isEncrypted) return;
+
+    final targetIndex = _findFirstUncheckedTaskIndex(liveNote.content);
+    final updatedContent = MathMarkdownRenderer.toggleTaskCheckboxAt(
+      liveNote.content,
+      targetIndex,
+    );
+    if (updatedContent == liveNote.content) return;
+
+    final updatedNote = liveNote.copyWith(
+      content: updatedContent,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    await noteProvider.updateNote(updatedNote);
+    await _widgetService.updateWidget();
+    if (!mounted) return;
+    await _loadWidgetData();
+  }
+
   Widget _buildTasksWidget() {
     final pendingTasks = _widgetData?['pendingTasks'] as List<dynamic>? ?? [];
 
@@ -260,9 +322,13 @@ class _WidgetScreenState extends State<WidgetScreen> {
                 return CheckboxListTile(
                   dense: true,
                   value: false,
-                  onChanged: (bool? value) {
-                    // Widget'tan görev tamamlama
-                  },
+                  onChanged: task.isEncrypted
+                      ? null
+                      : (bool? value) {
+                          if (value == true) {
+                            _toggleWidgetTask(task);
+                          }
+                        },
                   title: Text(
                     task.title,
                     maxLines: 1,

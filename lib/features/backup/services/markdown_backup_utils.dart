@@ -187,17 +187,41 @@ class MarkdownBackupUtils {
 
   /// Encrypts raw zip archive bytes using AES-256-GCM authenticated encryption
   /// and PBKDF2-HMAC-SHA256 key derivation with a cryptographically random salt and IV.
-  static Uint8List encryptBackupPayload(
+  ///
+  /// Key derivation and encryption run inside [Isolate.run] so the 600,000-iteration
+  /// PBKDF2 loop never blocks the UI isolate, and the derived key buffer is
+  /// deterministically zeroed in a `finally` block.
+  static Future<Uint8List> encryptBackupPayload(
     List<int> zipBytes,
     String password, {
     int pbkdf2Iterations = defaultPbkdf2Iterations,
-  }) {
+  }) async {
     if (password.isEmpty) {
       throw ArgumentError('Yedekleme parolası boş olamaz.');
     }
 
-    final salt = enc.IV.fromSecureRandom(saltLength).bytes;
-    final iv = enc.IV.fromSecureRandom(ivLength);
+    final inputBytes = Uint8List.fromList(zipBytes);
+    final salt = Uint8List.fromList(enc.IV.fromSecureRandom(saltLength).bytes);
+    final ivBytes = Uint8List.fromList(enc.IV.fromSecureRandom(ivLength).bytes);
+
+    return Isolate.run(
+      () => _encryptV2PayloadSync(
+        zipBytes: inputBytes,
+        password: password,
+        salt: salt,
+        ivBytes: ivBytes,
+        pbkdf2Iterations: pbkdf2Iterations,
+      ),
+    );
+  }
+
+  static Uint8List _encryptV2PayloadSync({
+    required Uint8List zipBytes,
+    required String password,
+    required Uint8List salt,
+    required Uint8List ivBytes,
+    required int pbkdf2Iterations,
+  }) {
     final keyBytes = NoteEncryptionService.pbkdf2Sha256(
       password: password,
       salt: salt,
@@ -205,21 +229,25 @@ class MarkdownBackupUtils {
       keyLength: 32,
     );
 
-    final encrypter = enc.Encrypter(
-      enc.AES(enc.Key(keyBytes), mode: enc.AESMode.gcm),
-    );
-    final encrypted = encrypter.encryptBytes(zipBytes, iv: iv);
+    try {
+      final encrypter = enc.Encrypter(
+        enc.AES(enc.Key(keyBytes), mode: enc.AESMode.gcm),
+      );
+      final encrypted = encrypter.encryptBytes(zipBytes, iv: enc.IV(ivBytes));
 
-    final iterBytes = ByteData(4)..setUint32(0, pbkdf2Iterations, Endian.big);
+      final iterBytes = ByteData(4)..setUint32(0, pbkdf2Iterations, Endian.big);
 
-    final builder = BytesBuilder(copy: false)
-      ..add(v2MagicHeader)
-      ..add(iterBytes.buffer.asUint8List())
-      ..add(salt)
-      ..add(iv.bytes)
-      ..add(encrypted.bytes);
+      final builder = BytesBuilder(copy: false)
+        ..add(v2MagicHeader)
+        ..add(iterBytes.buffer.asUint8List())
+        ..add(salt)
+        ..add(ivBytes)
+        ..add(encrypted.bytes);
 
-    return builder.toBytes();
+      return builder.toBytes();
+    } finally {
+      keyBytes.fillRange(0, keyBytes.length, 0);
+    }
   }
 
   /// Decrypts an encrypted backup payload.
@@ -234,12 +262,12 @@ class MarkdownBackupUtils {
   ///
   /// Throws [InvalidBackupPasswordException] if password or MAC check fails.
   /// Throws [CorruptedBackupException] if the file format is malformed.
-  static List<int> decryptBackupPayload(
+  static Future<List<int>> decryptBackupPayload(
     List<int> payloadBytes,
     String password, {
     bool allowLegacyV1 = false,
     DateTime? now,
-  }) {
+  }) async {
     if (password.isEmpty) {
       throw const InvalidBackupPasswordException('Yedekleme parolası boş olamaz.');
     }
@@ -256,34 +284,13 @@ class MarkdownBackupUtils {
         throw const CorruptedBackupException('Geçersiz PBKDF2 iterasyon sayısı.');
       }
 
-      final salt = Uint8List.sublistView(data, 9, 9 + saltLength);
-      final ivBytes = Uint8List.sublistView(
-        data,
-        9 + saltLength,
-        9 + saltLength + ivLength,
+      return Isolate.run(
+        () => _decryptV2PayloadSync(
+          data: data,
+          password: password,
+          iterations: iterations,
+        ),
       );
-      final ciphertext = Uint8List.sublistView(data, v2HeaderTotalLength);
-
-      final keyBytes = NoteEncryptionService.pbkdf2Sha256(
-        password: password,
-        salt: salt,
-        iterations: iterations,
-        keyLength: 32,
-      );
-
-      try {
-        final encrypter = enc.Encrypter(
-          enc.AES(enc.Key(keyBytes), mode: enc.AESMode.gcm),
-        );
-        return encrypter.decryptBytes(
-          enc.Encrypted(ciphertext),
-          iv: enc.IV(ivBytes),
-        );
-      } catch (e) {
-        throw const InvalidBackupPasswordException(
-          'Hatalı parola veya bozuk dosya. Güvenlik doğrulaması başarısız oldu.',
-        );
-      }
     }
 
     // Legacy v1 fallback: [16-byte IV][AES-256 default SIC/CTR ciphertext].
@@ -305,8 +312,8 @@ class MarkdownBackupUtils {
       '${LegacyBackupFormatException.formatRetirementDate(legacyV1RetirementDate)}.',
     );
 
+    final key = _generateLegacyV1Key(password);
     try {
-      final key = _generateLegacyV1Key(password);
       final ivBytes = Uint8List.fromList(payloadBytes.sublist(0, ivLength));
       final encryptedBytes = Uint8List.fromList(payloadBytes.sublist(ivLength));
 
@@ -317,6 +324,45 @@ class MarkdownBackupUtils {
       throw const InvalidBackupPasswordException(
         'Hatalı parola veya bozuk eski sürüm (v1) yedek dosyası.',
       );
+    } finally {
+      key.bytes.fillRange(0, key.bytes.length, 0);
+    }
+  }
+
+  static List<int> _decryptV2PayloadSync({
+    required Uint8List data,
+    required String password,
+    required int iterations,
+  }) {
+    final salt = Uint8List.sublistView(data, 9, 9 + saltLength);
+    final ivBytes = Uint8List.sublistView(
+      data,
+      9 + saltLength,
+      9 + saltLength + ivLength,
+    );
+    final ciphertext = Uint8List.sublistView(data, v2HeaderTotalLength);
+
+    final keyBytes = NoteEncryptionService.pbkdf2Sha256(
+      password: password,
+      salt: salt,
+      iterations: iterations,
+      keyLength: 32,
+    );
+
+    try {
+      final encrypter = enc.Encrypter(
+        enc.AES(enc.Key(keyBytes), mode: enc.AESMode.gcm),
+      );
+      return encrypter.decryptBytes(
+        enc.Encrypted(ciphertext),
+        iv: enc.IV(ivBytes),
+      );
+    } catch (_) {
+      throw const InvalidBackupPasswordException(
+        'Hatalı parola veya bozuk dosya. Güvenlik doğrulaması başarısız oldu.',
+      );
+    } finally {
+      keyBytes.fillRange(0, keyBytes.length, 0);
     }
   }
 
@@ -608,7 +654,7 @@ class MarkdownBackupUtils {
     bool replaceExisting = false,
     bool allowLegacyV1 = false,
   }) async {
-    final zipBytes = decryptBackupPayload(
+    final zipBytes = await decryptBackupPayload(
       encBytes,
       password,
       allowLegacyV1: allowLegacyV1,

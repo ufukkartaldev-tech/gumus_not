@@ -580,5 +580,40 @@ $body''');
       expect(await repository.getOutgoingLinksForNote(toggleId), isEmpty);
     });
   });
+
+  group('MarkdownNoteRepository leading whitespace & write serialization', () {
+    test('renaming a note with leading newlines/whitespace succeeds without leaving duplicate file',
+        () async {
+      const leadingWhitespaceContent = '\n\n    kod bloğu\nsatır 2';
+      final id = await repository.addNote(
+        note(title: 'Boşluklu Eski', content: leadingWhitespaceContent),
+      );
+
+      final existing = (await repository.getNoteById(id))!;
+      expect(existing.content, equals(leadingWhitespaceContent));
+
+      await repository.updateNote(existing.copyWith(title: 'Boşluklu Yeni'));
+
+      expect(File(p.join(notesDir.path, 'Boşluklu Eski.md')).existsSync(), isFalse);
+      expect(File(p.join(notesDir.path, 'Boşluklu Yeni.md')).existsSync(), isTrue);
+      final renamed = (await repository.getNoteById(id))!;
+      expect(renamed.content, equals(leadingWhitespaceContent));
+    });
+
+    test('concurrent addNote calls serialize writes and assign distinct IDs', () async {
+      final futures = List<Future<int>>.generate(
+        10,
+        (i) => repository.addNote(
+          note(title: 'Eşzamanlı $i', content: 'içerik $i'),
+        ),
+      );
+
+      final ids = await Future.wait(futures);
+      expect(ids.toSet().length, equals(10));
+
+      final all = await repository.getAllNotes();
+      expect(all.length, equals(10));
+    });
+  });
 }
 

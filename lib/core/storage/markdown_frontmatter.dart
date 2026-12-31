@@ -81,7 +81,7 @@ class MarkdownFrontmatter {
       // Malformed frontmatter: keep the body, ignore metadata.
     }
 
-    final body = lines.sublist(bodyStart).join('\n').trimLeft();
+    final body = lines.sublist(bodyStart).join('\n');
     return (meta, body);
   }
 
