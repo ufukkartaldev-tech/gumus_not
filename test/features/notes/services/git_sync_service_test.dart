@@ -121,5 +121,210 @@ void main() {
         reason: 'the envelope must stay on disk, only the git index changes',
       );
     });
+
+    test('sets local fallback git identity when global/local user config is unset',
+        () async {
+      if (!await gitAvailable()) return;
+
+      final repoDir = await Directory.systemTemp.createTemp('gn_git_identity');
+      final emptyConfig = File(p.join(repoDir.path, '.empty_gitconfig'))
+        ..writeAsStringSync('');
+      addTearDown(() async {
+        if (repoDir.existsSync()) await repoDir.delete(recursive: true);
+      });
+
+      final env = <String, String>{
+        'GIT_CONFIG_GLOBAL': emptyConfig.path,
+        'GIT_CONFIG_NOSYSTEM': '1',
+      };
+      final service = GitSyncService(
+        repoPathResolver: () async => repoDir.path,
+        processEnvironment: env,
+      );
+
+      await service.initRepo();
+      File(p.join(repoDir.path, 'note.md'))
+          .writeAsStringSync('---\ntitle: Identity\n---\nHello');
+
+      final committed = await service.commitChanges('initial note');
+      expect(committed, isTrue);
+      expect(service.lastError, isNull);
+
+      final nameRes = await Process.run(
+        'git',
+        ['config', '--local', '--get', 'user.name'],
+        workingDirectory: repoDir.path,
+        environment: env,
+      );
+      final emailRes = await Process.run(
+        'git',
+        ['config', '--local', '--get', 'user.email'],
+        workingDirectory: repoDir.path,
+        environment: env,
+      );
+      expect(nameRes.stdout.toString().trim(), GitSyncService.defaultGitUserName);
+      expect(
+        emailRes.stdout.toString().trim(),
+        GitSyncService.defaultGitUserEmail,
+      );
+    });
+
+    test('aborts automatic commit when repository has unresolved merge conflicts',
+        () async {
+      expect(GitSyncService.hasConflictStatus('UU note.md\n'), isTrue);
+      expect(GitSyncService.hasConflictStatus('AA note.md\n'), isTrue);
+      expect(GitSyncService.hasConflictStatus('DD note.md\n'), isTrue);
+      expect(GitSyncService.hasConflictStatus('AU note.md\n'), isTrue);
+      expect(GitSyncService.hasConflictStatus(' M note.md\n?? new.md\n'), isFalse);
+
+      if (!await gitAvailable()) return;
+
+      final repoDir = await Directory.systemTemp.createTemp('gn_git_conflict');
+      addTearDown(() async {
+        if (repoDir.existsSync()) await repoDir.delete(recursive: true);
+      });
+
+      final service = GitSyncService(
+        repoPathResolver: () async => repoDir.path,
+      );
+      await service.initRepo();
+
+      final noteFile = File(p.join(repoDir.path, 'shared.md'));
+      noteFile.writeAsStringSync('line 1\n');
+      expect(await service.commitChanges('base'), isTrue);
+
+      await Process.run(
+        'git',
+        ['checkout', '-b', 'side'],
+        workingDirectory: repoDir.path,
+      );
+      noteFile.writeAsStringSync('side change\n');
+      expect(await service.commitChanges('side edit'), isTrue);
+
+      await Process.run(
+        'git',
+        ['checkout', 'main'],
+        workingDirectory: repoDir.path,
+      );
+      noteFile.writeAsStringSync('main change\n');
+      expect(await service.commitChanges('main edit'), isTrue);
+
+      final mergeResult = await Process.run(
+        'git',
+        ['merge', 'side'],
+        workingDirectory: repoDir.path,
+      );
+      expect(mergeResult.exitCode, isNot(0));
+
+      final headBefore = (await Process.run(
+        'git',
+        ['rev-parse', 'HEAD'],
+        workingDirectory: repoDir.path,
+      ))
+          .stdout
+          .toString()
+          .trim();
+
+      final committed = await service.commitChanges('auto-save during conflict');
+      expect(committed, isFalse);
+      expect(service.hasUnresolvedConflicts, isTrue);
+      expect(service.lastError, contains('conflict'));
+
+      final headAfter = (await Process.run(
+        'git',
+        ['rev-parse', 'HEAD'],
+        workingDirectory: repoDir.path,
+      ))
+          .stdout
+          .toString()
+          .trim();
+      expect(headAfter, equals(headBefore));
+    });
+
+    test('handles missing and unreachable remotes gracefully without corrupting local state',
+        () async {
+      if (!await gitAvailable()) return;
+
+      final repoDir = await Directory.systemTemp.createTemp('gn_git_remote');
+      addTearDown(() async {
+        if (repoDir.existsSync()) await repoDir.delete(recursive: true);
+      });
+
+      final service = GitSyncService(
+        repoPathResolver: () async => repoDir.path,
+      );
+      await service.initRepo();
+      File(p.join(repoDir.path, 'local.md')).writeAsStringSync('offline note');
+      expect(await service.commitChanges('local commit'), isTrue);
+
+      expect(await service.hasConfiguredRemote(), isFalse);
+      expect(await service.syncRemote(), isFalse);
+      expect(service.lastError, isNull);
+
+      await Process.run(
+        'git',
+        ['remote', 'add', 'origin', '/nonexistent/offline/remote.git'],
+        workingDirectory: repoDir.path,
+      );
+      expect(await service.hasConfiguredRemote(), isTrue);
+      expect(await service.syncRemote(), isFalse);
+      expect(service.lastError, contains('git push failed'));
+      expect(
+        File(p.join(repoDir.path, 'local.md')).readAsStringSync(),
+        'offline note',
+      );
+    });
+
+    test('resolves pre-rename file paths in getNoteHistory and getNoteContentAtCommit',
+        () async {
+      if (!await gitAvailable()) return;
+
+      final repoDir = await Directory.systemTemp.createTemp('gn_git_rename');
+      addTearDown(() async {
+        if (repoDir.existsSync()) await repoDir.delete(recursive: true);
+      });
+
+      final service = GitSyncService(
+        repoPathResolver: () async => repoDir.path,
+      );
+      await service.initRepo();
+
+      const oldName = 'Eski Başlık.md';
+      const newName = 'Yeni Başlık.md';
+      const originalContent =
+          '---\nid: 1\ntitle: Eski Başlık\n---\nİlk sürüm içeriği\n';
+      const renamedContent =
+          '---\nid: 1\ntitle: Yeni Başlık\n---\nİlk sürüm içeriği\n';
+
+      File(p.join(repoDir.path, oldName)).writeAsStringSync(originalContent);
+      expect(await service.commitChanges('create note'), isTrue);
+
+      File(p.join(repoDir.path, oldName)).deleteSync();
+      File(p.join(repoDir.path, newName)).writeAsStringSync(renamedContent);
+      expect(await service.commitChanges('rename note'), isTrue);
+
+      final history = await service.getNoteHistory(newName);
+      expect(history.length, greaterThanOrEqualTo(2));
+      expect(history.first.filePath, equals(newName));
+      expect(history.last.filePath, equals(oldName));
+
+      final restoredViaHistory = await service.getNoteContentAtCommit(
+        newName,
+        history.last.commitHash,
+        filePathAtCommit: history.last.filePath,
+      );
+      expect(restoredViaHistory, equals(originalContent));
+
+      // Verify a fresh service instance with an empty cache also resolves
+      // the pre-rename path automatically.
+      final freshService = GitSyncService(
+        repoPathResolver: () async => repoDir.path,
+      );
+      final restoredCold = await freshService.getNoteContentAtCommit(
+        newName,
+        history.last.commitHash,
+      );
+      expect(restoredCold, equals(originalContent));
+    });
   });
 }

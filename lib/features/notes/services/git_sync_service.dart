@@ -25,13 +25,25 @@ class GitSyncService {
   static const String _managedIgnoreHeader =
       '# Managed by GumusNot: secrets and transient files stay out of git.\n';
 
+  static const String defaultGitUserName = 'GumusNot';
+  static const String defaultGitUserEmail = 'local@gumusnot.app';
+  static const String _commitHeaderPrefix = 'COMMIT:';
+
   String? _repoPath;
   final Future<String> Function()? _repoPathResolver;
   final Duration commitDebounceDuration;
+  final Map<String, String>? _processEnvironment;
 
   Timer? _debounceTimer;
   String? _pendingCommitMessage;
   bool _isRepoInitialized = false;
+  bool _hasUnresolvedConflicts = false;
+  String? _lastError;
+
+  /// Maps current note fileName -> { commitHash: pathAtCommit } populated by
+  /// `git log --follow --name-status`.
+  final Map<String, Map<String, String>> _commitFilePaths =
+      <String, Map<String, String>>{};
 
   /// Serializes all git subprocess invocations so rapid or concurrent note
   /// saves (`insertNotes`, fast auto-saves) never race on `.git/index.lock`.
@@ -40,7 +52,83 @@ class GitSyncService {
   GitSyncService({
     Future<String> Function()? repoPathResolver,
     this.commitDebounceDuration = const Duration(seconds: 4),
-  }) : _repoPathResolver = repoPathResolver;
+    Map<String, String>? processEnvironment,
+  })  : _repoPathResolver = repoPathResolver,
+        _processEnvironment = processEnvironment;
+
+  bool get hasUnresolvedConflicts => _hasUnresolvedConflicts;
+  String? get lastError => _lastError;
+
+  Future<ProcessResult> _runGit(
+    List<String> args,
+    String workingDirectory, {
+    bool logFailure = true,
+  }) async {
+    final result = await Process.run(
+      'git',
+      args,
+      workingDirectory: workingDirectory,
+      environment: _processEnvironment,
+    );
+    if (result.exitCode != 0 && logFailure) {
+      final stderrText = result.stderr.toString().trim();
+      final detail = stderrText.isNotEmpty
+          ? stderrText
+          : result.stdout.toString().trim();
+      debugPrint(
+        'Git command failed (exit ${result.exitCode}): git ${args.join(' ')}'
+        '${detail.isNotEmpty ? ' — $detail' : ''}',
+      );
+    }
+    return result;
+  }
+
+  /// Returns `true` if `git status --porcelain` output contains any unmerged
+  /// conflict entry (`UU`, `AA`, `DD`, `AU`, `UA`, `DU`, `UD`).
+  @visibleForTesting
+  static bool hasConflictStatus(String porcelainOutput) {
+    if (porcelainOutput.trim().isEmpty) return false;
+    for (final line in porcelainOutput.split('\n')) {
+      if (line.length < 2) continue;
+      final x = line[0];
+      final y = line[1];
+      if (x == 'U' ||
+          y == 'U' ||
+          (x == 'A' && y == 'A') ||
+          (x == 'D' && y == 'D')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _ensureGitIdentity(String repoPath) async {
+    final nameCheck = await _runGit(
+      ['config', '--get', 'user.name'],
+      repoPath,
+      logFailure: false,
+    );
+    if (nameCheck.exitCode != 0 ||
+        nameCheck.stdout.toString().trim().isEmpty) {
+      await _runGit(
+        ['config', '--local', 'user.name', defaultGitUserName],
+        repoPath,
+      );
+    }
+
+    final emailCheck = await _runGit(
+      ['config', '--get', 'user.email'],
+      repoPath,
+      logFailure: false,
+    );
+    if (emailCheck.exitCode != 0 ||
+        emailCheck.stdout.toString().trim().isEmpty) {
+      await _runGit(
+        ['config', '--local', 'user.email', defaultGitUserEmail],
+        repoPath,
+      );
+    }
+  }
 
   Future<T> _synchronized<T>(Future<T> Function() action) {
     final completer = Completer<T>();
@@ -89,9 +177,10 @@ class GitSyncService {
       final path = await getRepoPath();
       final gitDir = Directory('$path/.git');
       if (!await gitDir.exists()) {
-        await Process.run('git', ['init'], workingDirectory: path);
-        await Process.run('git', ['branch', '-M', 'main'], workingDirectory: path);
+        await _runGit(['init'], path);
+        await _runGit(['branch', '-M', 'main'], path);
       }
+      await _ensureGitIdentity(path);
       // Protect the vault envelope before anything is ever staged.
       await _protectVaultEnvelope(path);
       _isRepoInitialized = true;
@@ -137,8 +226,7 @@ class GitSyncService {
   /// keep it, and purging those requires a deliberate manual rewrite.
   Future<void> _untrackVaultEnvelope(String repoPath) async {
     try {
-      await Process.run(
-        'git',
+      await _runGit(
         [
           'rm',
           '--cached',
@@ -148,7 +236,7 @@ class GitSyncService {
           '--',
           vaultKeyEnvelopeFileName,
         ],
-        workingDirectory: repoPath,
+        repoPath,
       );
     } catch (e) {
       debugPrint('Git untrack vault envelope error: $e');
@@ -193,62 +281,249 @@ class GitSyncService {
   Future<bool> commitChanges(String message) async {
     return _synchronized(() async {
       try {
+        _lastError = null;
         final path = await getRepoPath();
         final gitDir = Directory('$path/.git');
         if (!_isRepoInitialized && !await gitDir.exists()) {
-          await Process.run('git', ['init'], workingDirectory: path);
-          await Process.run('git', ['branch', '-M', 'main'], workingDirectory: path);
+          final initResult = await _runGit(['init'], path);
+          if (initResult.exitCode != 0) {
+            _lastError =
+                'git init failed (${initResult.exitCode}): ${initResult.stderr.toString().trim()}';
+            return false;
+          }
+          await _runGit(['branch', '-M', 'main'], path);
           _isRepoInitialized = true;
         }
+
+        // Check for unresolved merge/rebase conflicts BEFORE staging anything
+        // so conflict markers are never committed automatically.
+        final preStatus = await _runGit(['status', '--porcelain'], path);
+        if (preStatus.exitCode != 0) {
+          _lastError =
+              'git status failed (${preStatus.exitCode}): ${preStatus.stderr.toString().trim()}';
+          return false;
+        }
+        if (hasConflictStatus(preStatus.stdout.toString())) {
+          _hasUnresolvedConflicts = true;
+          _lastError =
+              'Unresolved Git merge conflicts detected; automatic commit aborted.';
+          debugPrint(_lastError);
+          return false;
+        }
+        _hasUnresolvedConflicts = false;
+
+        await _ensureGitIdentity(path);
 
         // Keep the vault envelope (and scratch files) out of the staging area,
         // and drop an envelope that an earlier version already tracked.
         await _protectVaultEnvelope(path);
 
-        await Process.run('git', ['add', '-A'], workingDirectory: path);
+        final addResult = await _runGit(['add', '-A'], path);
+        if (addResult.exitCode != 0) {
+          _lastError =
+              'git add failed (${addResult.exitCode}): ${addResult.stderr.toString().trim()}';
+          return false;
+        }
 
-        final statusResult = await Process.run(
-          'git',
-          ['status', '--porcelain'],
-          workingDirectory: path,
-        );
+        final statusResult = await _runGit(['status', '--porcelain'], path);
+        if (statusResult.exitCode != 0) {
+          _lastError =
+              'git status failed (${statusResult.exitCode}): ${statusResult.stderr.toString().trim()}';
+          return false;
+        }
         if (statusResult.stdout.toString().trim().isEmpty) {
           return false; // Nothing to commit
         }
 
-        final result = await Process.run(
-          'git',
-          ['commit', '-m', message],
-          workingDirectory: path,
-        );
-        return result.exitCode == 0;
+        final result = await _runGit(['commit', '-m', message], path);
+        if (result.exitCode != 0) {
+          final stderrText = result.stderr.toString().trim();
+          final detail = stderrText.isNotEmpty
+              ? stderrText
+              : result.stdout.toString().trim();
+          _lastError = 'git commit failed (${result.exitCode}): $detail';
+          return false;
+        }
+        return true;
       } catch (e) {
-        debugPrint('Git commit error: $e');
+        _lastError = 'Git commit error: $e';
+        debugPrint(_lastError);
         return false;
       }
     });
+  }
+
+  /// Checks whether [remoteName] is configured on the workspace repository.
+  Future<bool> hasConfiguredRemote({String remoteName = 'origin'}) async {
+    return _synchronized(() async {
+      try {
+        final path = await getRepoPath();
+        final gitDir = Directory('$path/.git');
+        if (!await gitDir.exists()) return false;
+        final result = await _runGit(
+          ['remote', 'get-url', remoteName],
+          path,
+          logFailure: false,
+        );
+        return result.exitCode == 0 &&
+            result.stdout.toString().trim().isNotEmpty;
+      } catch (e) {
+        debugPrint('Git remote lookup error: $e');
+        return false;
+      }
+    });
+  }
+
+  /// Pushes committed local changes to [remoteName] if one is configured.
+  ///
+  /// Missing remotes, offline/unreachable remotes, or unresolved conflicts are
+  /// handled gracefully without mutating or corrupting local repository state.
+  Future<bool> syncRemote({String remoteName = 'origin'}) async {
+    return _synchronized(() async {
+      try {
+        _lastError = null;
+        final path = await getRepoPath();
+        final gitDir = Directory('$path/.git');
+        if (!await gitDir.exists()) return false;
+
+        final status = await _runGit(['status', '--porcelain'], path);
+        if (status.exitCode != 0) {
+          _lastError =
+              'git status failed (${status.exitCode}): ${status.stderr.toString().trim()}';
+          return false;
+        }
+        if (hasConflictStatus(status.stdout.toString())) {
+          _hasUnresolvedConflicts = true;
+          _lastError =
+              'Unresolved Git merge conflicts detected; remote sync aborted.';
+          debugPrint(_lastError);
+          return false;
+        }
+        _hasUnresolvedConflicts = false;
+
+        final remoteCheck = await _runGit(
+          ['remote', 'get-url', remoteName],
+          path,
+          logFailure: false,
+        );
+        if (remoteCheck.exitCode != 0 ||
+            remoteCheck.stdout.toString().trim().isEmpty) {
+          return false;
+        }
+
+        final pushResult = await _runGit(['push', remoteName, 'HEAD'], path);
+        if (pushResult.exitCode != 0) {
+          _lastError =
+              'git push failed (${pushResult.exitCode}): ${pushResult.stderr.toString().trim()}';
+          return false;
+        }
+        return true;
+      } catch (e) {
+        _lastError = 'Git remote sync error: $e';
+        debugPrint(_lastError);
+        return false;
+      }
+    });
+  }
+
+  List<NoteHistory> _parseHistoryWithPaths(
+    String rawOutput,
+    String currentFileName,
+  ) {
+    final entries = <NoteHistory>[];
+    final pathMap = <String, String>{};
+    String? currentHeader;
+    String? currentPath;
+
+    void flushEntry() {
+      if (currentHeader == null) return;
+      final resolvedPath = currentPath ?? currentFileName;
+      final history = NoteHistory.fromGitLog(
+        currentHeader!,
+        filePath: resolvedPath,
+      );
+      if (history.commitHash.isNotEmpty) {
+        pathMap[history.commitHash] = resolvedPath;
+      }
+      entries.add(history);
+      currentHeader = null;
+      currentPath = null;
+    }
+
+    for (final rawLine in rawOutput.split('\n')) {
+      final line = rawLine.replaceAll('\r', '');
+      if (line.isEmpty) continue;
+      if (line.startsWith(_commitHeaderPrefix)) {
+        flushEntry();
+        currentHeader = line.substring(_commitHeaderPrefix.length);
+      } else if (currentHeader != null && currentPath == null) {
+        final fields = line.split('\t');
+        if (fields.length >= 3 &&
+            (fields[0].startsWith('R') || fields[0].startsWith('C'))) {
+          currentPath = fields[2];
+        } else if (fields.length >= 2) {
+          currentPath = fields[1];
+        }
+      }
+    }
+    flushEntry();
+
+    if (pathMap.isNotEmpty) {
+      _commitFilePaths[currentFileName] = pathMap;
+    }
+    return entries;
+  }
+
+  Future<List<NoteHistory>> _loadHistoryUnlocked(
+    String path,
+    String fileName,
+  ) async {
+    // Use --follow --name-status with quotepath disabled so renamed notes
+    // (including non-ASCII/Turkish filenames) retain exact per-commit paths.
+    final result = await _runGit(
+      [
+        '-c',
+        'core.quotepath=false',
+        'log',
+        '--follow',
+        '--name-status',
+        '--pretty=format:$_commitHeaderPrefix%H|%an|%cI|%s',
+        '--',
+        fileName,
+      ],
+      path,
+    );
+
+    if (result.exitCode == 0) {
+      final output = result.stdout.toString().trim();
+      if (output.isEmpty) return [];
+      return _parseHistoryWithPaths(output, fileName);
+    }
+    return [];
+  }
+
+  Future<String> _resolveFilePathAtCommit(
+    String path,
+    String fileName,
+    String commitHash,
+    String? explicitFilePath,
+  ) async {
+    if (explicitFilePath != null && explicitFilePath.isNotEmpty) {
+      return explicitFilePath;
+    }
+    final cached = _commitFilePaths[fileName]?[commitHash];
+    if (cached != null && cached.isNotEmpty) {
+      return cached;
+    }
+    await _loadHistoryUnlocked(path, fileName);
+    return _commitFilePaths[fileName]?[commitHash] ?? fileName;
   }
 
   Future<List<NoteHistory>> getNoteHistory(String fileName) async {
     return _synchronized(() async {
       try {
         final path = await getRepoPath();
-        // Use --follow so history is preserved across note title (file) renames
-        final result = await Process.run(
-          'git',
-          ['log', '--follow', '--pretty=format:%H|%an|%cI|%s', '--', fileName],
-          workingDirectory: path,
-        );
-
-        if (result.exitCode == 0) {
-          final output = result.stdout.toString().trim();
-          if (output.isEmpty) return [];
-
-          return output
-              .split('\n')
-              .map((line) => NoteHistory.fromGitLog(line))
-              .toList();
-        }
+        return await _loadHistoryUnlocked(path, fileName);
       } catch (e) {
         debugPrint('Git log error: $e');
       }
@@ -256,14 +531,23 @@ class GitSyncService {
     });
   }
 
-  Future<NoteDiff?> getNoteDiff(String fileName, String commitHash) async {
+  Future<NoteDiff?> getNoteDiff(
+    String fileName,
+    String commitHash, {
+    String? filePathAtCommit,
+  }) async {
     return _synchronized(() async {
       try {
         final path = await getRepoPath();
-        final result = await Process.run(
-          'git',
-          ['show', commitHash, '--', fileName],
-          workingDirectory: path,
+        final resolvedPath = await _resolveFilePathAtCommit(
+          path,
+          fileName,
+          commitHash,
+          filePathAtCommit,
+        );
+        final result = await _runGit(
+          ['show', commitHash, '--', resolvedPath],
+          path,
         );
 
         if (result.exitCode == 0) {
@@ -281,15 +565,21 @@ class GitSyncService {
 
   Future<String?> getNoteContentAtCommit(
     String fileName,
-    String commitHash,
-  ) async {
+    String commitHash, {
+    String? filePathAtCommit,
+  }) async {
     return _synchronized(() async {
       try {
         final path = await getRepoPath();
-        final result = await Process.run(
-          'git',
-          ['show', '$commitHash:$fileName'],
-          workingDirectory: path,
+        final resolvedPath = await _resolveFilePathAtCommit(
+          path,
+          fileName,
+          commitHash,
+          filePathAtCommit,
+        );
+        final result = await _runGit(
+          ['show', '$commitHash:$resolvedPath'],
+          path,
         );
         if (result.exitCode == 0) {
           return result.stdout.toString();
