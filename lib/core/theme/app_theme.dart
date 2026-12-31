@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoPageTransition, CupertinoRouteTransitionMixin;
 import 'package:flutter/material.dart';
 
 /// Apple Human Interface Guidelines (iOS 18 / macOS Sequoia) System Tint Colors.
@@ -334,11 +336,11 @@ class AppTheme {
 
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: _CupertinoStylePageTransitionsBuilder(),
+          TargetPlatform.macOS: _CupertinoStylePageTransitionsBuilder(),
+          TargetPlatform.windows: _CupertinoStylePageTransitionsBuilder(),
+          TargetPlatform.linux: _CupertinoStylePageTransitionsBuilder(),
+          TargetPlatform.android: _CupertinoStylePageTransitionsBuilder(),
         },
       ),
 
@@ -697,4 +699,33 @@ class AppTheme {
       getTheme(mode: ThemeMode.light, color: AppThemeColor.blue);
   static ThemeData get darkTheme =>
       getTheme(mode: ThemeMode.dark, color: AppThemeColor.blue);
+}
+
+class _CupertinoStylePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _CupertinoStylePageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration =>
+      CupertinoRouteTransitionMixin.kTransitionDuration;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      CupertinoPageTransition.delegatedTransition;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return CupertinoRouteTransitionMixin.buildPageTransitions<T>(
+      route,
+      context,
+      animation,
+      secondaryAnimation,
+      child,
+    );
+  }
 }
