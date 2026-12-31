@@ -70,8 +70,8 @@ class GitSyncService {
       args,
       workingDirectory: workingDirectory,
       environment: _processEnvironment,
-      stdoutEncoding: utf8,
-      stderrEncoding: utf8,
+      stdoutEncoding: const Utf8Codec(allowMalformed: true),
+      stderrEncoding: const Utf8Codec(allowMalformed: true),
     );
     if (result.exitCode != 0 && logFailure) {
       final stderrText = result.stderr.toString().trim();
