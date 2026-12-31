@@ -98,7 +98,7 @@ void main() {
       // Diskteki içerik ciphertext olmalı, ASLA düz metin olmamalı
       final rawDiskContent = File(p.join(notesDir.path, 'Gizli Hesaplar.md')).readAsStringSync();
       expect(rawDiskContent, isNot(contains('TR00 0000')));
-      expect(rawDiskContent, contains('enc:v1:'));
+      expect(rawDiskContent, contains('enc:v2:'));
 
       // Kasayı kilitle: RAM ve güvenli depolama temizlenir
       await encryptionService.lockVault();
@@ -115,7 +115,7 @@ void main() {
       await encryptionService.unlockWithMasterPassword(masterPassword);
       expect(encryptionService.isUnlockedInMemory, isTrue);
 
-      final decrypted = await encryptionService.decrypt(lockedNote.content);
+      final decrypted = await repository.decryptNoteContent(lockedNote);
       expect(decrypted, equals('Banka IBAN: TR00 0000 0000 0000 0000 00'));
     });
 
@@ -152,7 +152,7 @@ void main() {
       await encryptionService.unlockWithMasterPassword(masterPassword);
       final loaded = await repository.getNoteById(id);
       expect(NoteEncryptionService.isEncryptedPayload(loaded!.content), isTrue);
-      final decrypted = await encryptionService.decrypt(loaded.content);
+      final decrypted = await repository.decryptNoteContent(loaded);
       expect(decrypted, equals('Gizli Sözleşme Maddeleri'));
     });
 
@@ -257,7 +257,7 @@ void main() {
       // Şifreli dosya hedef dizinde de ciphertext olarak durmalı (düz metne dönüşmemeli!)
       final targetDiskEncrypted = encryptedFile.readAsStringSync();
       expect(targetDiskEncrypted, isNot(contains('Çok gizli formül X')));
-      expect(targetDiskEncrypted, contains('enc:v1:'));
+      expect(targetDiskEncrypted, contains('enc:v2:'));
       expect(targetDiskEncrypted, contains('isEncrypted: true'));
 
       // Hedef dizinde anahtar (.vault_key.json) mevcut mu ve master password ile çözülebiliyor mu?
@@ -281,7 +281,7 @@ void main() {
       final targetLoaded = await targetRepo.getNoteById(encryptedId);
       expect(targetLoaded, isNotNull);
       expect(NoteEncryptionService.isEncryptedPayload(targetLoaded!.content), isTrue);
-      final decrypted = await targetEncryptionService.decrypt(targetLoaded.content);
+      final decrypted = await targetRepo.decryptNoteContent(targetLoaded);
       expect(decrypted, equals('Çok gizli formül X'));
       expect(targetLoaded.isEncrypted, isTrue);
     });

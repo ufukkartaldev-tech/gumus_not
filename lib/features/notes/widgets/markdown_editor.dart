@@ -821,9 +821,20 @@ class MarkdownEditorState extends State<MarkdownEditor> {
         if (!unlocked) return;
       }
 
+      final resolvedNoteId = _persistedNoteId ?? widget.note?.id;
+      final noteContext = resolvedNoteId?.toString();
+      if (NoteEncryptionService.payloadVersion(_storedEncryptedContent) == 2 &&
+          noteContext == null) {
+        _showError('Şifreli not çözülemedi: not kimliği (note.id) eksik.');
+        return;
+      }
+
       String decrypted;
       try {
-        decrypted = await _encryptionService.decrypt(_storedEncryptedContent);
+        decrypted = await _encryptionService.decrypt(
+          _storedEncryptedContent,
+          noteContext: noteContext,
+        );
       } on NoteDecryptionException {
         if (hasEnv) {
           if (!mounted) return;
@@ -832,7 +843,10 @@ class MarkdownEditorState extends State<MarkdownEditor> {
             _encryptionService,
           );
           if (!unlocked) return;
-          decrypted = await _encryptionService.decrypt(_storedEncryptedContent);
+          decrypted = await _encryptionService.decrypt(
+            _storedEncryptedContent,
+            noteContext: noteContext,
+          );
         } else {
           rethrow;
         }
@@ -1008,8 +1022,22 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     if (restoredContent != null && mounted) {
       var contentToApply = restoredContent;
       if (NoteEncryptionService.isEncryptedPayload(restoredContent)) {
+        final resolvedNoteId = _persistedNoteId ?? widget.note?.id;
+        final noteContext = resolvedNoteId?.toString();
+        if (NoteEncryptionService.payloadVersion(restoredContent) == 2 &&
+            noteContext == null) {
+          if (mounted) {
+            _showError(
+              'Bu şifreli sürüm çözülemedi: not kimliği (note.id) eksik.',
+            );
+          }
+          return;
+        }
         try {
-          contentToApply = await _encryptionService.decrypt(restoredContent);
+          contentToApply = await _encryptionService.decrypt(
+            restoredContent,
+            noteContext: noteContext,
+          );
         } catch (_) {
           if (mounted) {
             _showError(

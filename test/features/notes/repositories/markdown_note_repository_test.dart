@@ -93,7 +93,7 @@ void main() {
 
       final raw = storedFileByTitle('Kilitli.md');
       expect(raw.contains(secret), isFalse);
-      expect(raw, contains('enc:v1:'));
+      expect(raw, contains('enc:v2:'));
       expect(raw, contains('isEncrypted: true'));
 
       final loaded = await repository.getNoteById(id);
@@ -112,7 +112,7 @@ void main() {
 
       final raw = storedFileByTitle('Kilitli.md');
       expect(raw.contains('v2 güncel'), isFalse);
-      expect(raw, contains('enc:v1:'));
+      expect(raw, contains('enc:v2:'));
     });
 
     test('saving a locked note keeps the stored ciphertext and renames file', () async {
@@ -578,6 +578,166 @@ $body''');
       expect(repository.debugBacklinkIndex.containsKey('hedef'), isFalse);
       expect(await repository.getBacklinksForNote(targetId), isEmpty);
       expect(await repository.getOutgoingLinksForNote(toggleId), isEmpty);
+    });
+  });
+
+  group('enc:v2 repository wiring (note.id AAD, rename safety, v1 compat)', () {
+    test('new encrypted note round-trips with enc:v2 bound to immutable note.id',
+        () async {
+      const secret = 'yeni gizli icerik 🔐';
+      final id = await repository.addNote(
+        note(title: 'V2 Not', content: secret, isEncrypted: true),
+      );
+
+      final loaded = (await repository.getNoteById(id))!;
+      expect(NoteEncryptionService.payloadVersion(loaded.content), 2);
+      expect(await repository.decryptNoteContent(loaded), secret);
+    });
+
+    test('renaming an enc:v2 encrypted note keeps ciphertext decryptable via immutable note.id',
+        () async {
+      const secret = 'yeniden adlandirilacak gizli not';
+      final id = await repository.addNote(
+        note(title: 'Eski Baslik', content: secret, isEncrypted: true),
+      );
+      final beforeRename = (await repository.getNoteById(id))!;
+
+      // Rename while locked (placeholder content).
+      await repository.updateNote(beforeRename.copyWith(
+        title: 'Yeni Baslik',
+        content: NoteEncryptionService.lockedNotePlaceholder,
+      ));
+
+      expect(File(p.join(notesDir.path, 'Eski Baslik.md')).existsSync(), isFalse);
+      expect(File(p.join(notesDir.path, 'Yeni Baslik.md')).existsSync(), isTrue);
+
+      final afterRename = (await repository.getNoteById(id))!;
+      expect(afterRename.content, beforeRename.content);
+      expect(await repository.decryptNoteContent(afterRename), secret);
+    });
+
+    test('existing enc:v1 note stays readable on disk and migrates to enc:v2 only on explicit re-save',
+        () async {
+      final legacyCipher = await encryptionService.encrypt('eski v1 gizli metin');
+      expect(NoteEncryptionService.payloadVersion(legacyCipher), 1);
+
+      final legacyNote = Note(
+        id: 707,
+        title: 'Eski V1',
+        content: legacyCipher,
+        createdAt: 1000,
+        updatedAt: 1000,
+        isEncrypted: true,
+      );
+      final id = await repository.addNote(legacyNote);
+
+      // Unread/locked rename keeps enc:v1 untouched and readable.
+      final loadedV1 = (await repository.getNoteById(id))!;
+      expect(NoteEncryptionService.payloadVersion(loadedV1.content), 1);
+      expect(await repository.decryptNoteContent(loadedV1), 'eski v1 gizli metin');
+
+      await repository.updateNote(loadedV1.copyWith(
+        title: 'Eski V1 Yeniden Adlandirildi',
+        content: NoteEncryptionService.lockedNotePlaceholder,
+      ));
+      final renamedV1 = (await repository.getNoteById(id))!;
+      expect(NoteEncryptionService.payloadVersion(renamedV1.content), 1);
+      expect(await repository.decryptNoteContent(renamedV1), 'eski v1 gizli metin');
+
+      // Explicit unlocked re-save upgrades to enc:v2 bound to note.id.
+      await repository.updateNote(
+        renamedV1.copyWith(content: 'eski v1 gizli metin - guncellendi'),
+      );
+      final migrated = (await repository.getNoteById(id))!;
+      expect(NoteEncryptionService.payloadVersion(migrated.content), 2);
+      expect(
+        await repository.decryptNoteContent(migrated),
+        'eski v1 gizli metin - guncellendi',
+      );
+    });
+
+    test('cross-note ciphertext swap is rejected by AAD and leaves disk untouched',
+        () async {
+      final idA = await repository.addNote(
+        note(title: 'Not A', content: 'A sirri', isEncrypted: true),
+      );
+      final idB = await repository.addNote(
+        note(title: 'Not B', content: 'B sirri', isEncrypted: true),
+      );
+
+      final noteA = (await repository.getNoteById(idA))!;
+      final noteB = (await repository.getNoteById(idB))!;
+
+      // Tamper Note B on disk by swapping in Note A's ciphertext.
+      final fileB = File(p.join(notesDir.path, 'Not B.md'));
+      final swappedRaw = fileB.readAsStringSync().replaceFirst(
+            noteB.content,
+            noteA.content,
+          );
+      fileB.writeAsStringSync(swappedRaw);
+
+      final reloadedB = (await repository.getNoteById(idB))!;
+      expect(reloadedB.content, noteA.content);
+
+      await expectLater(
+        () => repository.decryptNoteContent(reloadedB),
+        throwsA(isA<NoteDecryptionException>()),
+      );
+      // Disk file must remain untouched on decryption failure.
+      expect(fileB.readAsStringSync(), swappedRaw);
+
+      // Missing note.id context for an enc:v2 payload fails closed cleanly.
+      final contextlessV2 = Note(
+        title: 'No ID',
+        content: noteA.content,
+        createdAt: 1,
+        updatedAt: 1,
+        isEncrypted: true,
+      );
+      await expectLater(
+        () => repository.decryptNoteContent(contextlessV2),
+        throwsA(isA<NoteDecryptionException>()),
+      );
+    });
+
+    test('duplicate-ID repair, reimport, and conflict copies rebind enc:v2 AAD to the new note.id',
+        () async {
+      const secret = 'kopyalanacak gizli not';
+      final origId = await repository.addNote(
+        note(title: 'Orijinal', content: secret, isEncrypted: true),
+      );
+      final origNote = (await repository.getNoteById(origId))!;
+
+      // 1. Reimporting / duplicating via addNote with colliding note.id rebinds AAD.
+      final dupId = await repository.addNote(
+        origNote.copyWith(title: 'Kopya'),
+      );
+      expect(dupId, isNot(origId));
+      final dupNote = (await repository.getNoteById(dupId))!;
+      expect(NoteEncryptionService.payloadVersion(dupNote.content), 2);
+      expect(await repository.decryptNoteContent(dupNote), secret);
+
+      // 2. saveConflictCopy rebinds AAD to the conflict copy's new id.
+      final conflict = await repository.saveConflictCopy(
+        origNote,
+        timestamp: DateTime(2026, 5, 1, 14, 30),
+      );
+      expect(conflict.id, isNot(origId));
+      final loadedConflict = (await repository.getNoteById(conflict.id!))!;
+      expect(NoteEncryptionService.payloadVersion(loadedConflict.content), 2);
+      expect(await repository.decryptNoteContent(loadedConflict), secret);
+
+      // 3. External duplicate-ID file repaired during scan rebinds AAD.
+      final rawOrig = File(p.join(notesDir.path, 'Orijinal.md')).readAsStringSync();
+      File(p.join(notesDir.path, 'Yedekten Gelen.md')).writeAsStringSync(
+        rawOrig.replaceFirst('title: "Orijinal"', 'title: "Yedekten Gelen"'),
+      );
+      repository.invalidateCache();
+      final all = await repository.getAllNotes();
+      final repaired = all.firstWhere((n) => n.title == 'Yedekten Gelen');
+      expect(repaired.id, isNot(origId));
+      expect(NoteEncryptionService.payloadVersion(repaired.content), 2);
+      expect(await repository.decryptNoteContent(repaired), secret);
     });
   });
 }
