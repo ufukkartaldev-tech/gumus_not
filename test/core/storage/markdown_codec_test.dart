@@ -38,6 +38,15 @@ void main() {
       expect(meta, isEmpty);
       expect(body, '# Başlık');
     });
+
+    test('preserves leading whitespace and newlines in body on roundtrip', () {
+      const indentedBody = '\n\n    indented code block\n\tsecond line';
+      final encoded = MarkdownFrontmatter.encode({'title': 'Girintili'}, indentedBody);
+      final (meta, decodedBody) = MarkdownFrontmatter.decode(encoded);
+
+      expect(MarkdownFrontmatter.getString(meta, 'title'), 'Girintili');
+      expect(decodedBody, equals(indentedBody));
+    });
   });
 
   group('NoteMarkdownCodec', () {

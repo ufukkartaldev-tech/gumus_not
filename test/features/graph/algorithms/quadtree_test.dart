@@ -98,6 +98,32 @@ void main() {
       quadtree.rebuild([n1, n3]);
       expect(quadtree.getAllNodes().map((n) => n.id), containsAll(['1', '3']));
     });
+
+    test('stops subdividing at maxDepth <= 0 for identical coordinates', () {
+      final quadtree = QuadtreeNode(
+        bounds: const Rect.fromLTWH(0, 0, 100, 100),
+        maxNodesPerCell: 2,
+        maxDepth: 3,
+      );
+
+      final coincident = List<GraphNode>.generate(
+        8,
+        (i) => GraphNode(
+          id: 'dup_$i',
+          label: 'Dup $i',
+          position: const Offset(50, 50),
+        ),
+      );
+
+      for (final node in coincident) {
+        expect(quadtree.insert(node), isTrue);
+      }
+
+      final all = quadtree.getAllNodes();
+      expect(all.length, equals(8));
+      expect(all.map((n) => n.id), containsAll(coincident.map((n) => n.id)));
+      expect(quadtree.getStats()['maxDepth'] as int, lessThanOrEqualTo(3));
+    });
   });
 
   group('GraphSpatialIndex Tests', () {
@@ -148,8 +174,11 @@ void main() {
       expect(forceB.dx, greaterThan(0));
       expect(forceA.dy, closeTo(0, 0.001));
       expect(forceB.dy, closeTo(0, 0.001));
-      // Magnitudes should balance
-      expect(forceA.dx.abs(), closeTo(forceB.dx.abs(), 0.01));
+      // Magnitudes should balance and apply once per pair (not doubled):
+      // distance = 50, repulsionForce = 100 => 100 / (50 * 50 * 0.5) = 0.08
+      expect(forceA.dx.abs(), closeTo(forceB.dx.abs(), 0.0001));
+      expect(forceA.dx, closeTo(-0.08, 0.0001));
+      expect(forceB.dx, closeTo(0.08, 0.0001));
     });
   });
 }

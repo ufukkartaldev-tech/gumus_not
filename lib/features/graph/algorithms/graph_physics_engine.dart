@@ -46,6 +46,14 @@ class PhysicsResponse {
 
 /// Graph physics engine that runs in a separate isolate
 class GraphPhysicsEngine {
+  static const Duration defaultResponseTimeout = Duration(seconds: 2);
+
+  final Duration responseTimeout;
+
+  GraphPhysicsEngine({
+    this.responseTimeout = defaultResponseTimeout,
+  });
+
   ReceivePort? _receivePort;
   StreamSubscription<dynamic>? _receiveSubscription;
   SendPort? _isolateSendPort;
@@ -90,7 +98,7 @@ class GraphPhysicsEngine {
         debugName: 'GraphPhysicsIsolate',
       );
 
-      await handshakeCompleter.future;
+      await handshakeCompleter.future.timeout(responseTimeout);
       _isRunning = true;
       completer.complete();
     } catch (e, st) {
@@ -191,8 +199,12 @@ class GraphPhysicsEngine {
       );
 
       // Wait for initialization confirmation
-      await responsePort.first;
+      await responsePort.first.timeout(responseTimeout);
       _isInitialized = true;
+    } on TimeoutException {
+      debugPrint('Physics isolate initialize timed out; restarting isolate.');
+      await _teardownIsolate();
+      rethrow;
     } finally {
       responsePort.close();
     }
@@ -223,12 +235,22 @@ class GraphPhysicsEngine {
       );
 
       // Wait for response from isolate
-      final response = await responsePort.first as PhysicsResponse;
+      final response =
+          await responsePort.first.timeout(responseTimeout) as PhysicsResponse;
 
       stopwatch.stop();
       _recordFrameTime(stopwatch.elapsedMicroseconds / 1000.0);
 
       return response;
+    } on TimeoutException {
+      debugPrint('Physics isolate update timed out; restarting isolate.');
+      await _teardownIsolate();
+      try {
+        await start();
+      } catch (e) {
+        debugPrint('Physics isolate restart failed: $e');
+      }
+      return PhysicsResponse(nodes: nodes, hasMovement: false);
     } finally {
       responsePort.close();
     }

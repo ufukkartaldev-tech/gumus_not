@@ -72,6 +72,55 @@ class CommandPalette extends StatefulWidget {
     );
   }
 
+  /// Appends [taskText] to the first unencrypted, non-trashed 'Hızlı Görevler'
+  /// note, or creates a new unencrypted 'Hızlı Görevler' note if none exists.
+  static Future<Note> addQuickTaskToProvider(
+    NoteProvider noteProvider,
+    String taskText,
+  ) async {
+    final notes = noteProvider.notes;
+
+    bool isEligibleQuickTasksNote(Note? n) =>
+        n != null &&
+        !n.isEncrypted &&
+        !n.tags.contains(NoteProvider.trashTag) &&
+        n.title.trim().toLowerCase() == 'hızlı görevler';
+
+    // Look for an unencrypted, non-trashed note titled 'Hızlı Görevler' or create one
+    Note? targetNote = notes.cast<Note?>().firstWhere(
+      isEligibleQuickTasksNote,
+      orElse: () => null,
+    );
+
+    final taskLine = '- [ ] $taskText';
+
+    if (targetNote != null) {
+      final updatedContent = targetNote.content.isEmpty
+          ? taskLine
+          : '${targetNote.content}\n$taskLine';
+      final savedTaskNote = targetNote.copyWith(
+        content: updatedContent,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+      await noteProvider.updateNote(savedTaskNote);
+      return savedTaskNote;
+    }
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final newNote = Note(
+      title: 'Hızlı Görevler',
+      content: '# Hızlı Görevler\n\n$taskLine',
+      createdAt: now,
+      updatedAt: now,
+      tags: ['gorevler', 'hizli'],
+    );
+    await noteProvider.addNote(newNote);
+    return noteProvider.notes.firstWhere(
+      isEligibleQuickTasksNote,
+      orElse: () => newNote,
+    );
+  }
+
   @override
   State<CommandPalette> createState() => _CommandPaletteState();
 }
@@ -471,41 +520,8 @@ class _CommandPaletteState extends State<CommandPalette> {
 
   void _addTaskToNotes(BuildContext context, String taskText) async {
     final noteProvider = Provider.of<NoteProvider>(context, listen: false);
-    final notes = noteProvider.notes;
-
-    // Look for a note titled 'Hızlı Görevler' or create one
-    Note? targetNote = notes.cast<Note?>().firstWhere(
-      (n) => n?.title.trim().toLowerCase() == 'hızlı görevler',
-      orElse: () => null,
-    );
-
-    final taskLine = '- [ ] $taskText';
-
-    Note savedTaskNote;
-    if (targetNote != null) {
-      final updatedContent = targetNote.content.isEmpty
-          ? taskLine
-          : '${targetNote.content}\n$taskLine';
-      savedTaskNote = targetNote.copyWith(
-        content: updatedContent,
-        updatedAt: DateTime.now().millisecondsSinceEpoch,
-      );
-      await noteProvider.updateNote(savedTaskNote);
-    } else {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final newNote = Note(
-        title: 'Hızlı Görevler',
-        content: '# Hızlı Görevler\n\n$taskLine',
-        createdAt: now,
-        updatedAt: now,
-        tags: ['gorevler', 'hizli'],
-      );
-      await noteProvider.addNote(newNote);
-      savedTaskNote = noteProvider.notes.firstWhere(
-        (n) => n.title.trim().toLowerCase() == 'hızlı görevler',
-        orElse: () => newNote,
-      );
-    }
+    final savedTaskNote =
+        await CommandPalette.addQuickTaskToProvider(noteProvider, taskText);
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

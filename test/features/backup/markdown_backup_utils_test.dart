@@ -30,8 +30,8 @@ void main() {
     const testIterations = 2000;
     final samplePlaintext = utf8.encode('Gizli yedek zip verisi 1234567890');
 
-    test('v2 encrypt and decrypt round-trip succeeds and embeds GNCB\\x02 header', () {
-      final payload = MarkdownBackupUtils.encryptBackupPayload(
+    test('v2 encrypt and decrypt round-trip succeeds and embeds GNCB\\x02 header', () async {
+      final payload = await MarkdownBackupUtils.encryptBackupPayload(
         samplePlaintext,
         'GucluParola!2026',
         pbkdf2Iterations: testIterations,
@@ -40,20 +40,20 @@ void main() {
       // Verify GNCB\x02 magic header
       expect(payload.sublist(0, 5), equals([0x47, 0x4E, 0x43, 0x42, 0x02]));
 
-      final decrypted = MarkdownBackupUtils.decryptBackupPayload(
+      final decrypted = await MarkdownBackupUtils.decryptBackupPayload(
         payload,
         'GucluParola!2026',
       );
       expect(decrypted, equals(samplePlaintext));
     });
 
-    test('encrypting identical data twice produces distinct ciphertexts (random salt + IV)', () {
-      final p1 = MarkdownBackupUtils.encryptBackupPayload(
+    test('encrypting identical data twice produces distinct ciphertexts (random salt + IV)', () async {
+      final p1 = await MarkdownBackupUtils.encryptBackupPayload(
         samplePlaintext,
         'AyniParola',
         pbkdf2Iterations: testIterations,
       );
-      final p2 = MarkdownBackupUtils.encryptBackupPayload(
+      final p2 = await MarkdownBackupUtils.encryptBackupPayload(
         samplePlaintext,
         'AyniParola',
         pbkdf2Iterations: testIterations,
@@ -65,21 +65,21 @@ void main() {
       expect(p1.sublist(41), isNot(equals(p2.sublist(41))));
     });
 
-    test('wrong password throws InvalidBackupPasswordException', () {
-      final payload = MarkdownBackupUtils.encryptBackupPayload(
+    test('wrong password throws InvalidBackupPasswordException', () async {
+      final payload = await MarkdownBackupUtils.encryptBackupPayload(
         samplePlaintext,
         'DogruParola',
         pbkdf2Iterations: testIterations,
       );
 
-      expect(
-        () => MarkdownBackupUtils.decryptBackupPayload(payload, 'YanlisParola'),
+      await expectLater(
+        MarkdownBackupUtils.decryptBackupPayload(payload, 'YanlisParola'),
         throwsA(isA<InvalidBackupPasswordException>()),
       );
     });
 
-    test('tampered ciphertext throws InvalidBackupPasswordException on MAC verification failure', () {
-      final payload = MarkdownBackupUtils.encryptBackupPayload(
+    test('tampered ciphertext throws InvalidBackupPasswordException on MAC verification failure', () async {
+      final payload = await MarkdownBackupUtils.encryptBackupPayload(
         samplePlaintext,
         'DogruParola',
         pbkdf2Iterations: testIterations,
@@ -89,16 +89,16 @@ void main() {
       final tampered = List<int>.from(payload);
       tampered[tampered.length - 1] ^= 0x01;
 
-      expect(
-        () => MarkdownBackupUtils.decryptBackupPayload(tampered, 'DogruParola'),
+      await expectLater(
+        MarkdownBackupUtils.decryptBackupPayload(tampered, 'DogruParola'),
         throwsA(isA<InvalidBackupPasswordException>()),
       );
     });
 
-    test('corrupted short payload throws CorruptedBackupException', () {
+    test('corrupted short payload throws CorruptedBackupException', () async {
       final corruptedShort = [0x47, 0x4E, 0x43, 0x42, 0x02, 0x00, 0x01];
-      expect(
-        () => MarkdownBackupUtils.decryptBackupPayload(corruptedShort, 'Parola'),
+      await expectLater(
+        MarkdownBackupUtils.decryptBackupPayload(corruptedShort, 'Parola'),
         throwsA(isA<CorruptedBackupException>()),
       );
     });
@@ -257,7 +257,7 @@ void main() {
         pbkdf2Iterations: 2000,
         root: sourceDir,
       );
-      final zipBytes = MarkdownBackupUtils.decryptBackupPayload(
+      final zipBytes = await MarkdownBackupUtils.decryptBackupPayload(
         encBytes!,
         'KasaParolasi!2026',
       );
@@ -381,10 +381,10 @@ void main() {
       );
     });
 
-    test('isLegacyV1Payload distinguishes v1 from v2 payloads', () {
+    test('isLegacyV1Payload distinguishes v1 from v2 payloads', () async {
       expect(MarkdownBackupUtils.isLegacyV1Payload(legacyPayload), isTrue);
 
-      final v2Payload = MarkdownBackupUtils.encryptBackupPayload(
+      final v2Payload = await MarkdownBackupUtils.encryptBackupPayload(
         plainZip,
         'YeniParola1!',
         pbkdf2Iterations: 2000,
@@ -392,9 +392,9 @@ void main() {
       expect(MarkdownBackupUtils.isLegacyV1Payload(v2Payload), isFalse);
     });
 
-    test('v1 payload is rejected without explicit consent', () {
-      expect(
-        () => MarkdownBackupUtils.decryptBackupPayload(
+    test('v1 payload is rejected without explicit consent', () async {
+      await expectLater(
+        MarkdownBackupUtils.decryptBackupPayload(
           legacyPayload,
           legacyPassword,
         ),
@@ -405,8 +405,8 @@ void main() {
       );
     });
 
-    test('v1 payload decrypts once consent is given', () {
-      final decrypted = MarkdownBackupUtils.decryptBackupPayload(
+    test('v1 payload decrypts once consent is given', () async {
+      final decrypted = await MarkdownBackupUtils.decryptBackupPayload(
         legacyPayload,
         legacyPassword,
         allowLegacyV1: true,
@@ -415,12 +415,12 @@ void main() {
       expect(decrypted, equals(plainZip));
     });
 
-    test('v1 payload stays refused after the retirement date', () {
+    test('v1 payload stays refused after the retirement date', () async {
       final afterRetirement =
           MarkdownBackupUtils.legacyV1RetirementDate.add(const Duration(days: 1));
 
-      expect(
-        () => MarkdownBackupUtils.decryptBackupPayload(
+      await expectLater(
+        MarkdownBackupUtils.decryptBackupPayload(
           legacyPayload,
           legacyPassword,
           allowLegacyV1: true,
@@ -517,7 +517,7 @@ void main() {
         password: 'OzelAlanParolasi1!',
         pbkdf2Iterations: 2000,
       );
-      final zipBytes = MarkdownBackupUtils.decryptBackupPayload(
+      final zipBytes = await MarkdownBackupUtils.decryptBackupPayload(
         encBytes!,
         'OzelAlanParolasi1!',
       );

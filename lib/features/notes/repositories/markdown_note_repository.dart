@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -74,8 +75,23 @@ class MarkdownNoteRepository implements NoteRepository {
 
   List<Note>? _sortedCache;
   DateTime? _lastDirectorySync;
+  Future<void> _writeQueue = Future<void>.value();
   int _debugDiskReadCount = 0;
   int _debugDuplicateIdRepairs = 0;
+
+  /// Serializes repository write operations so concurrent add/update/delete
+  /// calls never race on file renames, ID allocation, or cache updates.
+  Future<T> _enqueueWrite<T>(Future<T> Function() action) {
+    final previous = _writeQueue;
+    final completer = Completer<void>();
+    _writeQueue = completer.future;
+
+    return previous.then((_) => action()).whenComplete(() {
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    });
+  }
 
   @visibleForTesting
   int get debugDiskReadCount => _debugDiskReadCount;
@@ -527,19 +543,24 @@ class MarkdownNoteRepository implements NoteRepository {
   }
 
   @override
-  Future<int> addNote(Note note) async {
+  Future<int> addNote(Note note) {
     if (!_isAvailable) {
       throw UnsupportedError(
         'Notes are stored as markdown files, which requires a platform '
         'filesystem; this operation is not supported on the web.',
       );
     }
+    return _enqueueWrite(() => _addNoteUnlocked(note));
+  }
+
+  Future<int> _addNoteUnlocked(Note note) async {
     final dir = await _notesDir();
-    final existingIds =
-        (await getAllNotes()).map((n) => n.id).whereType<int>().toSet();
+    if (_lastDirectorySync == null) {
+      await _syncCacheWithDisk(dir);
+    }
 
     var id = note.id ?? DateTime.now().millisecondsSinceEpoch;
-    while (existingIds.contains(id)) {
+    while (_idToFilePath.containsKey(id)) {
       id++;
     }
 
@@ -603,13 +624,17 @@ class MarkdownNoteRepository implements NoteRepository {
   }
 
   @override
-  Future<void> updateNote(Note note) async {
+  Future<void> updateNote(Note note) {
     if (!_isAvailable) {
       throw UnsupportedError('Note file updates are not supported on the web.');
     }
+    return _enqueueWrite(() => _updateNoteUnlocked(note));
+  }
+
+  Future<void> _updateNoteUnlocked(Note note) async {
     final id = note.id;
     if (id == null) {
-      await addNote(note);
+      await _addNoteUnlocked(note);
       return;
     }
     final dir = await _notesDir();
@@ -705,14 +730,16 @@ class MarkdownNoteRepository implements NoteRepository {
   @override
   Future<void> deleteNote(int id) async {
     if (!_isAvailable) return;
-    final dir = await _notesDir();
-    final file = await _findFileById(dir, id);
-    if (file != null && await file.exists()) {
-      _evictFilePath(file.path);
-      _onInternalWrite?.call();
-      await file.delete();
-      await _commit('Delete note: $id');
-    }
+    await _enqueueWrite(() async {
+      final dir = await _notesDir();
+      final file = await _findFileById(dir, id);
+      if (file != null && await file.exists()) {
+        _evictFilePath(file.path);
+        _onInternalWrite?.call();
+        await file.delete();
+        await _commit('Delete note: $id');
+      }
+    });
   }
 
   @override

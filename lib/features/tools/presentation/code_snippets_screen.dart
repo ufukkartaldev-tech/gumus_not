@@ -11,9 +11,19 @@ class CodeSnippetsScreen extends StatefulWidget {
 }
 
 class _CodeSnippetsScreenState extends State<CodeSnippetsScreen> {
+  static final RegExp _backtickOnlyPattern = RegExp(r'^[`\s]+$');
+
   String _searchQuery = '';
   String _selectedTag = 'Tümü';
-  
+
+  String _safeSnippetTitle(String title) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty || _backtickOnlyPattern.hasMatch(trimmed)) {
+      return 'İsimsiz Kod';
+    }
+    return trimmed;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -25,27 +35,34 @@ class _CodeSnippetsScreenState extends State<CodeSnippetsScreen> {
       body: Consumer<NoteProvider>(
         builder: (context, noteProvider, child) {
           final allNotes = noteProvider.notes;
-          // Filter notes that have 'snippet' or 'kod' in tags, or we just consider notes in 'Kod' folder
+          // Exclude encrypted and trashed notes, and match both frontmatter & inline tags
           final snippetNotes = allNotes.where((n) {
-            final lowerTags = n.tags.map((t) => t.toLowerCase()).toList();
+            if (n.isEncrypted || n.tags.contains(NoteProvider.trashTag)) {
+              return false;
+            }
+            final lowerTags = n.allTags.map((t) => t.toLowerCase());
             return lowerTags.contains('snippet') || lowerTags.contains('kod');
           }).toList();
-          
+
           // Extract all unique tags from snippet notes
           final Set<String> allTags = {'Tümü'};
           for (var note in snippetNotes) {
-            for (var tag in note.tags) {
+            for (var tag in note.allTags) {
               if (tag.toLowerCase() != 'snippet' && tag.toLowerCase() != 'kod') {
                 allTags.add(tag);
               }
             }
           }
-          
+
           // Filter by search query and selected tag
+          final normalizedQuery = _searchQuery.toLowerCase();
           var filteredNotes = snippetNotes.where((n) {
-            final matchesSearch = n.title.toLowerCase().contains(_searchQuery.toLowerCase()) || 
-                                  n.content.toLowerCase().contains(_searchQuery.toLowerCase());
-            final matchesTag = _selectedTag == 'Tümü' || n.tags.contains(_selectedTag);
+            final matchesSearch = normalizedQuery.isEmpty ||
+                n.title.toLowerCase().contains(normalizedQuery) ||
+                (!n.isEncrypted &&
+                    n.content.toLowerCase().contains(normalizedQuery));
+            final matchesTag =
+                _selectedTag == 'Tümü' || n.allTags.contains(_selectedTag);
             return matchesSearch && matchesTag;
           }).toList();
           
@@ -101,7 +118,10 @@ class _CodeSnippetsScreenState extends State<CodeSnippetsScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           child: ListTile(
                             leading: const Icon(Icons.code, color: Colors.blue),
-                            title: Text(note.title.isEmpty ? 'İsimsiz Kod' : note.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            title: Text(
+                              _safeSnippetTitle(note.title),
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
                             subtitle: Text(
                               note.excerpt,
                               maxLines: 2,
@@ -122,7 +142,7 @@ class _CodeSnippetsScreenState extends State<CodeSnippetsScreen> {
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           final newSnippet = Note(
-            title: '',
+            title: 'Yeni Kod Parçacığı',
             content: '```\n// Kodunuzu buraya yazın\n```',
             createdAt: DateTime.now().millisecondsSinceEpoch,
             updatedAt: DateTime.now().millisecondsSinceEpoch,
