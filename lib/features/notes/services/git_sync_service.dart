@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -69,6 +70,8 @@ class GitSyncService {
       args,
       workingDirectory: workingDirectory,
       environment: _processEnvironment,
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
     );
     if (result.exitCode != 0 && logFailure) {
       final stderrText = result.stderr.toString().trim();
